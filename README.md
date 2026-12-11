@@ -4,6 +4,16 @@
 
 **Mica turns your desktop into a habitat.** She climbs window edges, jumps between ledges, hunts flies, and builds silk she can travel along. Desk Hopper turns visible desktop shapes into collision geometry and draws Mica in a click-through Windows overlay.
 
+## Mica in motion
+
+| Pouncing to a coin | Rappelling and climbing silk |
+| :---: | :---: |
+| <img src="docs/demos/pounce.gif" width="420" alt="Mica pounces from one ledge to another, picks up a coin, and leaves a silk line across the gap."> | <img src="docs/demos/silk-climb.gif" width="420" alt="Mica rappels to the floor, fastens the silk, and climbs back up. A close-up shows her feet gripping the line."> |
+| **Weaving between panels** | **Catching and storing a fly** |
+| <img src="docs/demos/web-building.gif" width="420" alt="Time-lapse of Mica laying interconnected silk strands between two panels."> | <img src="docs/demos/fly-hunt.gif" width="420" alt="A fly snags on silk. Mica pounces, wraps the fly, and fastens it to her home web."> |
+
+The pounce was captured in the **Silk Span** playground. The other clips are close-ups or time-lapses from simulation replays.
+
 ## Try Mica
 
 On Windows x64, open `Mica-Windows-x64.exe` from the project's release assets. It uses .NET Framework 4.8 or 4.8.1 and the Microsoft Edge WebView2 Runtime. Right-click Mica's spider icon in the notification area for her controls.
