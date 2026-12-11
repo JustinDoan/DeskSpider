@@ -1,0 +1,37 @@
+# Local screenshots, datasets, and experimental outputs
+/dataset/
+/corpus/
+/labeler.log
+/runs/*
+!/runs/compact/
+/runs/compact/*
+!/runs/compact/desktop.npz
+!/runs/compact/web.npz
+!/runs/compact/detail.npz
+!/runs/compact/context.npz
+!/runs/compact/manifest.json
+!/runs/context-selector/
+/runs/context-selector/*
+!/runs/context-selector/dense/
+/runs/context-selector/dense/*
+!/runs/context-selector/dense/selection.json
+!/runs/stepped-geometry/
+/runs/stepped-geometry/*
+!/runs/stepped-geometry/replay.json
+!/runs/stepped-geometry/screenshot.png
+
+# Dependencies, build products, and editor files
+/.venv/
+/node_modules/
+/native/bin/
+/native/obj/
+/releases/
+/tools/geometry_features.dll
+__pycache__/
+*.py[cod]
+.env
+.env.*
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

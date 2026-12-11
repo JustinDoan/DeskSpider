@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework Condition="'$(DesktopPackage)' == 'true'">net48</TargetFramework>
+    <AppConfig Condition="'$(DesktopPackage)' == 'true'">package.config</AppConfig>
+    <ApplicationManifest Condition="'$(DesktopPackage)' == 'true'">package.manifest</ApplicationManifest>
+    <LangVersion>latest</LangVersion>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>DeskPip</AssemblyName><ApplicationIcon>pip.ico</ApplicationIcon>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MicaOnly)' == 'true'">
+    <DefineConstants>$(DefineConstants);MICA_ONLY</DefineConstants>
+    <ApplicationIcon>mica.ico</ApplicationIcon>
+    <Product>Mica</Product>
+    <AssemblyTitle>Mica</AssemblyTitle>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(CompactDesktop)' == 'true'">
+    <DefineConstants>$(DefineConstants);COMPACT_DESKTOP</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(CompactDesktop)' == 'true'">
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4022.49" GeneratePathProperty="true" ExcludeAssets="all" />
+    <Reference Include="Microsoft.Web.WebView2.Core">
+      <HintPath>$(PkgMicrosoft_Web_WebView2)/lib/net462/Microsoft.Web.WebView2.Core.dll</HintPath>
+    </Reference>
+    <Content Include="$(PkgMicrosoft_Web_WebView2)/runtimes/win-x64/native/WebView2Loader.dll" Link="WebView2Loader.dll" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(DesktopPackage)' == 'true'">
+    <PackageReference Include="System.Text.Json" Version="10.0.16" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../dist/mica-32.png" LogicalName="DeskPip.mica-32.png" />
+    <EmbeddedResource Include="../dist/mica-64.png" LogicalName="DeskPip.mica-64.png" />
+    <EmbeddedResource Include="../dist/mica-rig.png" LogicalName="DeskPip.mica-rig.png" />
+    <EmbeddedResource Include="../dist/mica.png" LogicalName="DeskPip.mica.png" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MicaOnly)' != 'true'">
+    <EmbeddedResource Include="../dist/cat.png" LogicalName="DeskPip.cat.png" />
+    <EmbeddedResource Include="../dist/pip.png" LogicalName="DeskPip.pip.png" />
+  </ItemGroup>
+  <Target Name="EmbedCharacterRoster" BeforeTargets="AssignTargetPaths" Condition="'$(MicaOnly)' != 'true'">
+    <Exec Command="node &quot;$(MSBuildProjectDirectory)/../tools/write_character_roster.mjs&quot; &quot;$(IntermediateOutputPath)characters.json&quot;"
+          WorkingDirectory="$(MSBuildProjectDirectory)" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(IntermediateOutputPath)characters.json" LogicalName="DeskPip.characters.json" />
+    </ItemGroup>
+  </Target>
+  <ItemGroup Condition="'$(MicaOnly)' == 'true'">
+    <Compile Remove="CharacterSwitch.cs" />
+  </ItemGroup>
+</Project>

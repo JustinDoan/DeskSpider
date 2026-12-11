@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Desktop Geometry</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"></span><h1>Desktop Geometry</h1></div>
+    <div class="top-actions"><a class="play-link" href="/play">Playground</a>
+      <button id="example" class="quiet">Try a sample</button>
+      <button id="import" class="primary">Import screenshots <kbd>Ctrl V</kbd></button>
+      <input id="files" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" multiple hidden>
+    </div>
+  </header>
+  <main class="workspace">
+    <section class="studio" aria-label="Screenshot editor">
+      <div class="editor-head"><div class="active-file"><strong id="file-name">Screenshot editor</strong><span id="dimensions"></span></div><div class="active-file"><span id="save-status" role="status"></span><button id="retry-save" hidden>Retry</button></div></div>
+      <div class="toolstrip" aria-label="Annotation tools">
+        <button class="tool" data-tool="select" aria-pressed="true">Select <kbd>V</kbd></button>
+        <button class="tool floor" data-tool="floor" aria-pressed="false">Floor <kbd>F</kbd></button>
+        <button class="tool wall" data-tool="wall" aria-pressed="false">Wall <kbd>W</kbd></button>
+        <button class="tool box" data-tool="box" aria-pressed="false">Box <kbd>B</kbd></button>
+        <div class="separator"></div>
+        <button id="undo" class="quiet" title="Undo (Ctrl+Z)" disabled>Undo</button>
+        <button id="redo" class="quiet" title="Redo (Ctrl+Shift+Z)" disabled>Redo</button>
+        <button id="play" class="quiet preview" disabled>Play test</button>
+      </div>
+      <div id="stage" class="stage">
+        <canvas id="scene" aria-label="Screenshot and geometry"></canvas>
+        <div id="welcome" class="welcome">
+          <div class="welcome-mark" aria-hidden="true"><i></i><i></i><i></i></div>
+          <h2>Start with a screenshot</h2>
+          <p>Paste from the clipboard, drop image files here, or try the sample to practice.</p>
+          <button id="welcome-import" class="primary">Choose images</button>
+        </div>
+        <div id="play-hint" class="play-hint" hidden>Move with A / D or ← / →. Jump with Space. Click to place the character.</div>
+      </div>
+      <footer class="editor-foot">
+        <span id="tool-hint">Select a label to move, edit, or delete it.</span>
+        <div class="zoom"><button id="zoom-out" aria-label="Zoom out">−</button><span id="zoom-level">—</span><button id="zoom-in" aria-label="Zoom in">+</button><button id="fit">Fit</button></div>
+      </footer>
+    </section>
+    <aside class="sidebar" aria-label="Labels and screenshots">
+      <section class="inspector">
+        <div class="section-title"><h2>Labels</h2><button id="visibility" class="quiet" aria-pressed="true" disabled>Hide overlay</button></div>
+        <div id="counts" class="counts"><span class="floor">0 floors</span><span class="wall">0 walls</span><span class="box">0 boxes</span></div>
+        <div id="details" class="details"><p class="muted">Select a label to edit it.</p></div>
+        <div id="label-list" class="label-list" aria-label="Labels in screenshot"></div>
+      </section>
+      <section class="library">
+        <div class="section-title"><h2>Screenshots</h2><span id="review-count" class="muted">0 reviewed</span></div>
+        <label id="app-field" class="app-field" hidden>App or app family<input id="app-name" placeholder="e.g. VS Code"></label>
+        <div id="queue" class="queue"><p class="muted">Imported screenshots appear here.</p></div>
+        <button id="ready" class="ready" disabled>Mark reviewed</button>
+      </section>
+    </aside>
+  </main>
+  <div id="notice" class="notice" role="alert" hidden></div>
+</body>
+</html>

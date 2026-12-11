@@ -1,0 +1,1 @@
+export const LEFT=1, RIGHT=2, JUMP=4, CLIMB=8, CUT_JUMP=16, SPRINT=32;

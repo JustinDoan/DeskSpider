@@ -1,0 +1,14 @@
+{
+  "name": "desk-hopper",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tools/*.test.mjs",
+    "build:desktop": "dotnet build native/DeskPip.csproj -c Release"
+  }
+}

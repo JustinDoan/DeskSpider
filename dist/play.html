@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Desk Hopper · Desktop Geometry</title>
+  <link rel="stylesheet" href="/play.css">
+  <script type="module" src="/play.js"></script>
+</head>
+<body>
+  <header class="top">
+    <a class="wordmark" href="/play"><span aria-hidden="true"></span>Desk Hopper</a>
+    <nav><a href="/play" aria-current="page">Playground</a><a href="/">Labeler</a></nav>
+    <div class="capture"><button id="import">Import image</button><button id="capture">Capture screen</button><button id="overlay" class="primary">Run on desktop</button><input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" hidden></div>
+  </header>
+  <main>
+    <section class="stage" aria-label="Character playground">
+      <div class="stage-head">
+        <div><p id="scene-source">Playground</p><h1 id="scene-name">Switchyard</h1></div>
+        <span id="run-status" class="status" role="status">Planning a route</span>
+      </div>
+      <div id="viewport" class="viewport"><canvas id="game" aria-label="Pip navigating the desktop. Click to set a destination." tabindex="0"></canvas></div>
+      <div class="stage-foot">
+        <p id="help">Click a ledge to send Pip there.</p>
+        <div><button id="coin-tool" aria-pressed="false">Place coins</button><button id="respawn" title="Reset character">Reset Pip</button><button id="expand" title="Expand the canvas">Expand</button></div>
+      </div>
+    </section>
+    <aside aria-label="Playground controls">
+      <section>
+        <h2>Scene</h2>
+        <label class="sr-only" for="scene">Scene</label>
+        <select id="scene"><optgroup label="Playgrounds"><option value="switchyard">Switchyard</option><option value="window-seat">Window Seat</option><option value="fly-loft">Fly Loft</option><option value="silk-span">Silk Span</option><option value="moss-gap">Moss Gap</option><option value="stack">The Stack</option><option value="wall-relay">Wall-kick relay</option></optgroup><optgroup id="examples" label="Public websites"></optgroup><optgroup id="screenshots" label="Your screenshots"></optgroup></select>
+        <p id="scene-info" class="tip">Route across a chain of windows and ledges.</p>
+      </section>
+      <section>
+        <label class="sensitivity" for="character">Character</label>
+        <select id="character"><option value="pip">Pip</option><option value="cat">Clover the cat</option></select>
+        <h2>Control</h2>
+        <div class="segments" aria-label="Character control">
+          <button data-control="roam" aria-pressed="true">Roam</button>
+          <button data-control="cursor" aria-pressed="false">Follow cursor</button>
+          <button data-control="manual" aria-pressed="false">Manual</button>
+        </div>
+        <p id="control-info" class="tip">Pip chooses reachable stops. Click to set a goal.</p>
+        <div id="coin-tray" hidden><output id="coin-count" aria-live="polite"></output> <button id="clear-coins" type="button">Clear coins</button></div>
+      </section>
+      <section id="spider-panel" hidden>
+        <h2>Mica’s neural controller</h2>
+        <div class="segments"><button title="Hold the left mouse button and drag across silk to break the web" id="clear-web" type="button">Clear silk</button><button id="spin-web" type="button">Build a prey-storage home</button><button id="release-fly" type="button">Release a fly</button><output id="hunt-count">0 caught</output></div>
+        <label class="sensitivity"><input type="checkbox" id="wild-flies" checked> Occasional wild flies</label>
+        <label class="sensitivity"><input type="checkbox" id="learned-foraging"> Experimental learned net foraging</label>
+        <div id="spider-sliders"></div>
+        <label class="spider-memory">Sight activation <meter id="spider-sight" min="0" max="1" value="0"></meter></label>
+        <div class="segments"><button id="spider-reset">Original weights</button><button id="spider-save">Apply to desktop</button></div>
+      </section>
+      <section>
+        <h2>Collision map</h2>
+        <label class="sr-only" for="geometry">Collision map source</label>
+        <select id="geometry" disabled><option value="model">Model prediction</option><option value="labels">Saved labels</option><option value="scene">Designed geometry</option></select>
+        <label class="sensitivity" id="model-row" hidden>Screenshot model
+          <select id="model-profile"><option value="desktop">Desktop and apps</option><option value="context">Context-aware UI</option><option value="dense">High-detail scan</option><option value="web">Web pages</option><option value="detail">Detailed app controls</option></select>
+        </label>
+        <label class="sensitivity" id="sensitivity-row" hidden>Prediction sensitivity
+          <select id="sensitivity"><option value="balanced">Balanced</option><option value="wide">More surfaces</option><option value="strict">Fewer surfaces</option></select>
+        </label>
+        <p id="geometry-info" class="tip"></p>
+        <div class="checks">
+          <label><input id="show-geometry" type="checkbox"> Show colliders</label>
+          <label><input id="show-route" type="checkbox" checked> Show route</label>
+        </div>
+      </section>
+    </aside>
+  </main>
+  <div id="message" role="alert" hidden></div>
+</body>
+</html>

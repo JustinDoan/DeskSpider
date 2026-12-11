@@ -1,0 +1,9 @@
+{
+  "model_sha256": "d5a93cf753bbf95d1f447eff3f0c72f8f53f42010c42df0fc2b4cec35d89b650",
+  "config": {
+    "fraction": 0.58,
+    "prior_weight": 0.24,
+    "full_gate": 0.53,
+    "crop_gate": 0.56
+  }
+}

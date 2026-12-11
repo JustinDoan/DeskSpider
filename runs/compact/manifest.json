@@ -1,0 +1,22 @@
+{
+  "desktop": {
+    "checkpoint": "geometry-v6/selector.pt",
+    "source_sha256": "26d47641d1062e1218d5d37c336d963aa337b763a1535f54966df2e30773d0af",
+    "export_sha256": "afc7ac9f578f258bdaf4c07e1aa4ca2b9bf43bfa207e9e7f203a8d2bd66b8505"
+  },
+  "web": {
+    "checkpoint": "geometry-v7/selector.pt",
+    "source_sha256": "09d677ff47d7358310db08ac499b8c8b49e4762715fad68e6924e58db0853d45",
+    "export_sha256": "8ec9f150c30750f10147a6ddcd196a7c01ec14738de5db71030cb18a33620166"
+  },
+  "detail": {
+    "checkpoint": "detail-labels/fit/selector.pt",
+    "source_sha256": "3e84e68b68565dd7d16aae3170e8da828f9d8217a9db21d1c5b75c7e313b90ac",
+    "export_sha256": "1d230b6af33f432b7249eb62cbe1b99e1535d5fd581e020012f37bd88b5b8983"
+  },
+  "context": {
+    "checkpoint": "context-selector/selector.pt",
+    "source_sha256": "d5a93cf753bbf95d1f447eff3f0c72f8f53f42010c42df0fc2b4cec35d89b650",
+    "export_sha256": "651644f31368952d6b6eca38c337e0068f9b02c1a0308490a4687086c7bd4329"
+  }
+}
