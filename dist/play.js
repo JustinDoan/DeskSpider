@@ -588,13 +588,15 @@ function render(now) {
     if($('#show-geometry').checked)drawGeometry();
     if(character==='spider'){
       context.lineWidth=Math.max(.65,1/view.scale);context.lineJoin='round';
-      for(const {live,nodes,kind} of web.paths()){
+      for(const {live,nodes,kind,opacity=1} of web.paths()){
+        context.globalAlpha=opacity;
         context.strokeStyle=kind===9?'#819699':kind===8?'#c1cfd0':kind===7?'#cfede7':kind===6?'#e38563':kind===5?'#33383a':kind===4||live?'#e1d9bf':'#94a8ac';context.beginPath();
         context.moveTo(nodes[0].x,nodes[0].y);
         for(let i=1;i<nodes.length;i++)context.lineTo(nodes[i].x,nodes[i].y);
         context.stroke();
       }
     }
+    context.globalAlpha=1;
     drawRoute(now);
     drawCoins(now);
     if(character==='spider' && flies.fly){
