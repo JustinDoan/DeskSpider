@@ -17,7 +17,8 @@ from torch.distributions import Categorical
 
 
 class Sessions(pufferlib.PufferEnv):
-    def __init__(self, net_reward=False, workers=4, each=4):
+    def __init__(self, net_reward=False, workers=4, each=4, site_reward=False):
+        self.site_reward = site_reward
         self.net_reward = net_reward
         self.workers, self.each = workers, each
         self.num_agents = workers * each
@@ -46,7 +47,8 @@ class Sessions(pufferlib.PufferEnv):
         for i in range(self.workers):
             self.processes.append(subprocess.Popen([
                 os.environ.get('NODE', 'node'), 'tools/persistent_worker.mjs',
-                str(self.each), str((seed or 0) + 61753*i)] + (['--net-reward'] if self.net_reward else []), stdin=subprocess.PIPE, stdout=subprocess.PIPE))
+                str(self.each), str((seed or 0) + 61753*i)] + (['--net-reward'] if self.net_reward else [])
+                + (['--site-reward'] if self.site_reward else []), stdin=subprocess.PIPE, stdout=subprocess.PIPE))
         self.receive()
         return self.observations, []
 
@@ -88,6 +90,7 @@ def main():
     parser.add_argument('--seed', type=int, default=78131)
     parser.add_argument('--folder', type=Path, default=Path('runs/persistent-hunt'))
     parser.add_argument('--net-reward', action='store_true')
+    parser.add_argument('--site-reward', action='store_true')
     parser.add_argument('--available', action='store_true')
     args = parser.parse_args()
     args.folder.mkdir(parents=True, exist_ok=True)
@@ -104,7 +107,7 @@ def main():
                   learning_rate=.001, ent_coef=.026, update_epochs=4, exp_id='checkpoints',
                   checkpoint_interval=1024, data_dir=str(args.folder))
     torch.manual_seed(args.seed)
-    env = Sessions(args.net_reward)
+    env = Sessions(args.net_reward, site_reward=args.site_reward)
     model = Policy(args.available).cuda()
     run = clean_pufferl.create(pufferlib.namespace(**config), env, model)
     try:
@@ -117,7 +120,7 @@ def main():
                           for layer in model.actor if isinstance(layer, nn.Linear)]
                 path.write_text(json.dumps(layers, separators=(',', ':')))
                 stats = dict(steps=int(run.global_step), episodes=env.episodes, delivered=env.delivered,
-                             web_assisted=env.assisted, seed=args.seed, net_reward=args.net_reward, available=args.available, gpu=torch.cuda.get_device_name())
+                             web_assisted=env.assisted, seed=args.seed, net_reward=args.net_reward, site_reward=args.site_reward, available=args.available, gpu=torch.cuda.get_device_name())
                 (args.folder / 'training.json').write_text(json.dumps(stats, indent=2))
                 print(stats, flush=True)
     finally:

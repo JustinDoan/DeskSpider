@@ -4,7 +4,11 @@
 
 **Mica turns your desktop into a habitat.** She climbs window edges, jumps between ledges, hunts flies, and builds silk she can travel along. Desk Hopper turns visible desktop shapes into collision geometry and draws Mica in a click-through Windows overlay.
 
+**Windows x64** · [Download Mica](https://github.com/JustinDoan/DeskSpider/releases/latest/download/Mica-Windows-x64.exe) · [All builds and checksums](https://github.com/JustinDoan/DeskSpider/releases/latest)
+
 **macOS 14 or later** · [Download Mica for Mac](https://github.com/JustinDoan/DeskSpider/releases/latest/download/Mica-macOS-universal.zip) · [Install and use Mica](macos/README.md)
+
+Mica now looks for quiet gaps between panels and text as she roams. She can build two supporting bridges and weave a compact orb when space is tight. This behavior is automatic and independent of the screenshot detector profile. [How the web planner works](docs/mica.md#training-for-dense-screens)
 
 ## Mica in motion
 

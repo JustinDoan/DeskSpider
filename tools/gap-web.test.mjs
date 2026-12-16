@@ -38,3 +38,26 @@ test('a new obstacle through the frame invalidates the site even with all four p
   const obstacle={type:'floor',id:'text',x1:242,x2:356,y1:s.y-20,y2:s.y-20};
   assert.equal(gapSupported(buildWorld([...labels,obstacle],960,540,'spider'),s),false);
 });
+
+test('roaming continues a crossed frame as one inward spiral without prey',()=>{
+  const result=replay({collect:true,roam:true});
+  assert.equal(result.delivered,0);
+  assert.equal(result.growth,3);
+  assert.equal(result.strands,24);
+  const lines=result.frames.at(-1).paths;
+  const spiral=lines.slice(6);
+  assert.equal(spiral.length,18);
+  for(let i=1;i<spiral.length;i++)
+    assert.deepEqual(spiral[i-1].pts.at(-1),spiral[i].pts[0]);
+  const hub=lines[4].pts.at(-1);
+  const radius=([x,y])=>Math.hypot(x-hub[0],y-hub[1]);
+  for(let i=6;i<spiral.length;i++)
+    assert.ok(radius(spiral[i].pts[0])<radius(spiral[i-6].pts[0]));
+});
+
+test('an interruption keeps finished stitches and resumes without weaving them twice',()=>{
+  const result=replay({interruptAt:11});
+  assert.equal(result.strands,24);
+  assert.deepEqual(result.counts,Array.from({length:25},(_,i)=>i));
+  assert.equal(result.delivered,3);
+});

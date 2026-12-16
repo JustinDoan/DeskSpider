@@ -3,7 +3,8 @@ import {createSession} from './persistent_session.mjs';
 import {generator} from './spider_courses.mjs';
 
 const [n,seed]=process.argv.slice(2).map(Number),rng=generator(seed);
-const reset=()=>createSession(Math.floor(rng()*0x7fffffff),Math.floor(rng()*4),180+Math.floor(rng()*121),true,null,process.argv.includes('--net-reward'));
+const siteReward=process.argv.includes('--site-reward');
+const reset=()=>createSession(Math.floor(rng()*0x7fffffff),Math.floor(rng()*(siteReward?6:4)),180+Math.floor(rng()*121),true,null,process.argv.includes('--net-reward'),{siteReward});
 const games=Array.from({length:n},reset),input=Buffer.alloc(n),out=new Float32Array(16*n);
 function emit(start){
   for(let i=0;i<n;i++){

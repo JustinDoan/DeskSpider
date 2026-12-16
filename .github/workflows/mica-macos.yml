@@ -1,0 +1,40 @@
+name: Build Mica for macOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'macos/**'
+      - 'dist/**'
+      - '.github/workflows/mica-macos.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  universal:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: npm install --prefix "$RUNNER_TEMP/mica" --no-audit --no-fund esbuild@0.25.12
+      - run: ESBUILD="$RUNNER_TEMP/mica/node_modules/.bin/esbuild" python3 macos/build.py --universal
+      - name: Verify both architectures and signature
+        run: |
+          lipo -verify_arch arm64 x86_64 Mica.app/Contents/MacOS/Mica
+          codesign --verify --deep --strict --verbose=2 Mica.app
+          node --test tools/mac-silk.test.mjs tools/orb-web.test.mjs tools/dense-web.test.mjs
+      - name: Package application
+        run: |
+          ditto -c -k --keepParent Mica.app Mica-macOS-universal.zip
+          shasum -a 256 Mica-macOS-universal.zip > Mica-macOS-universal.zip.sha256
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Mica-macOS-universal
+          path: Mica-macOS-universal.zip*
+          if-no-files-found: error

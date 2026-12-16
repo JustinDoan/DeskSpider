@@ -75,3 +75,34 @@ export function bestWeave(lines,random){
   }
   return best;
 }
+
+// A crossed frame already supplies four rays. Extend the actual junction
+// toward both transverse spans, then wind inward over the six living rays.
+// Return material indices so a paused growth pass resumes at the same knot.
+export function spiralWeave(lines,ties){
+  const count=lines.length-4;
+  if(count<0 || count>=20 || !ties.length)return null;
+  const [a,b]=ties[0];
+  const hubIndex=line=>line.nodes.findIndex(p=>p===a || p===b);
+  const left=hubIndex(lines[1]),right=hubIndex(lines[3]);
+  if(left<4 || left>6 || right<4 || right>6)return null;
+
+  // Follow the skew of the frame instead of forcing the hub to dead center.
+  const middle=Math.round((20-left-right)/2);
+  if(count===0)return {i:0,k:middle,j:1,h:left};
+  if(count===1)return {i:3,k:right,j:2,h:middle};
+
+  // Each tuple is [strand, hub bead, rim bead] in winding order.
+  const rays=[[5,0,10],[3,right,0],[1,left,0],[4,10,0],[3,right,10],[1,left,10]];
+  function knot(step){
+    const [i,hub,rim]=rays[step%rays.length];
+    // Reach farther along the shorter, transverse spokes to round the turns.
+    const radius=i>=4?.94-.67*step/18:.77-.62*step/18;
+    // Short half-diagonals have just three interior beads. Use each once.
+    const span=Math.abs(rim-hub);
+    const offset=span===4?3-Math.floor(step/6):Math.round(radius*span);
+    return [i,hub+Math.sign(rim-hub)*offset];
+  }
+  const [i,k]=knot(count-2),[j,h]=knot(count-1);
+  return {i,k,j,h};
+}

@@ -50,7 +50,7 @@ export function createSilkNetwork(){
       }
     }
   }
-  function settle(u){
+  function settle(u,constrainBridge){
     for(const tie of ties){
       if(tie.mass<.000001)continue;
       let dx=0,dy=0;
@@ -63,6 +63,8 @@ export function createSilkNetwork(){
       for(let k=0;k<4;k++){
         const p=tie.nodes[k];if(p.pinned)continue;
         p.x-=dx*tie.weights[k]/tie.mass;p.y-=dy*tie.weights[k]/tie.mass;
+        // Junction corrections happen after each strand's collision pass.
+        constrainBridge?.(p);
       }
       if(Math.abs(dx)+Math.abs(dy)>.08*u)for(const end of tie.ends)end.strand.quiet=0;
     }

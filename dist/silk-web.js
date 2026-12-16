@@ -1,10 +1,11 @@
+import {clearSpan,bindBridge,constrainBridge} from './open-space.js';
 import {DT,firstContact,step,JUMP,LEFT,RIGHT} from './runner.js';
 import {encodePounce} from './spider.js';
 import {designPreference,placementFeatures} from './web-design.js';
 import {chooseFrame,chooseCorner} from './weave-frame.js';
 import {desktopForaging,persistentHunt,EXPAND,HUNT,PERCH} from './persistent-hunt.js';
 import {quietBuilder} from './quiet-web.js';
-import {bestWeave} from './weave-policy.js';
+import {bestWeave,spiralWeave} from './weave-policy.js';
 import {gapSite,gapSupported,gapPins,seekGapPin,atPin} from './gap-web.js';
 import {createFlyRoute} from './fly-route.js';
 import {createSilkNetwork} from './silk-network.js';
@@ -185,7 +186,8 @@ export function createSilkWeb(random=Math.random,scoreSilk=silkPreference,scoreD
     lastDrag=left?point:null;
     if(!lastDrag || !from || from.x===point.x && from.y===point.y)return false;
     const radius=2*w.bodyHeight/13;
-    const cut=travel.cut(from,point,radius);
+    const cutTravel=travel.cut(from,point,radius);
+    const cut=quiet.cut(from,point,radius,crossesStrand) || cutTravel;
     const interrupted=!!activeTrail && crossesStrand(from,point,activeTrail,radius);
     if(interrupted){quiet.cancel(false);activeTrail=null;}
     if(cut)extras=extras.filter(path=>!path.tether || travel.active);
@@ -205,9 +207,12 @@ export function createSilkWeb(random=Math.random,scoreSilk=silkPreference,scoreD
       else if(site.lines.length>job.baseLines){
         // Keep the actual beads: interior braces share endpoints with the
         // permanent web. Only the business of growing/storing prey rolls back.
+        // A gap pass can resume from the last completed spoke or stitch.
+        // Keep only the unfinished tail outside the construction graph.
+        if(home.gap)job.baseLines=site.lines.length-Number(!!line?.live);
         const lines=site.lines.slice(job.baseLines);
         for(const s of lines)if(s.live){s.live=false;s.nodes.at(-1).pinned=false;}
-        (home.remnants??=[]).push({width:job.width,height:job.height,lines,ties:site.ties.slice(job.baseTies)});
+        if(lines.length)(home.remnants??=[]).push({width:job.width,height:job.height,lines,ties:site.ties.slice(job.baseTies)});
       }
     }
     if(job && site===home){
@@ -220,7 +225,7 @@ export function createSilkWeb(random=Math.random,scoreSilk=silkPreference,scoreD
   }
   function finish(){
     if(site===home){
-      home.width=job.width;home.height=job.height;home.outer=job.outer;home.growth++;
+      home.width=job.width;home.height=job.height;home.outer=job.outer;home.growth++;home.tendingTicks=0;
       bundles.shift();
       if(home.growth===(home.gap?3:maxExtensions))bundles.length=0;
     }else{
@@ -253,6 +258,7 @@ export function createSilkWeb(random=Math.random,scoreSilk=silkPreference,scoreD
   function reconcile(w){
     if(w===map)return;
     travel.reconcile(w);
+    quiet.reconcile(w);
     // World width is normalized. Keep the same screen-relative placement
     // when switching between work areas of different aspect ratios.
     if(map && map.height!==w.height){
@@ -293,6 +299,9 @@ export function createSilkWeb(random=Math.random,scoreSilk=silkPreference,scoreD
   let preyVisible=false;
   function constructionGoal(w,b,allowed,fly=null,auto=true){
     if(cornerStrands)return null;
+    // Immediately after tying a pass she can stay on the web. Once she
+    // dismounts, a later visit must approach via a real anchor again.
+    const resume=home?.stitchTick===tick-1 && home.lastStitch;
     if(!homeSupported)return null;
     if(starterPaused){
       if(w.preserveSilk)return null;
@@ -303,8 +312,21 @@ export function createSilkWeb(random=Math.random,scoreSilk=silkPreference,scoreD
     if(!allowed){if(site)stop();return null;}
     if(!asked && !auto && !home){if(site)stop();return null;}
     if(!site){
-      if(home && (home.growth>=(home.gap?3:maxExtensions) || home.growth>=home.delivered))return null;
-      if(--delay>0)return null;
+      if(home){
+        if(home.growth>=(home.gap?3:maxExtensions))return null;
+        // A delivery buys an immediate pass. Without prey, only tend a
+        // nearby home during free roaming, leaving time to explore between visits.
+        if(!bundles.length){
+          if(!auto || fly || home.growth>=3)return null;
+          if(distance(center(w,b),home.lines[0].nodes[0])>16*w.bodyHeight)return null;
+          if(!resume){
+            if(home.lastVisitTick===tick)return null;
+            home.lastVisitTick=tick;
+            if(++home.tendingTicks<144*(18+6*home.growth) || quiet.busy || travel.inTransit)return null;
+          }
+        }
+      }
+      if(!resume && --delay>0)return null;
       // Let her finish the current strand or dismount before picking a homesite.
       if(!asked && !home && (quiet.busy || travel.inTransit))return null;
     }
@@ -317,16 +339,22 @@ export function createSilkWeb(random=Math.random,scoreSilk=silkPreference,scoreD
     }
     if(!site){
       if(home){
+        home.tendingTicks=0;
         site=home;job=home.gap?{...home,baseLines:home.lines.length,baseTies:home.ties.length}:extension(w,home);
       }else{
         const next=pickSite(w,b,avoided);
         if(!next){delay=5*144;return null;}
         if(next.gap)next.frame=chooseFrame(random,next.shelves?next.height/next.width:next.width/next.height);
-        site={...next,lines:[],ties:[],growth:0,delivered:0};webs.push(site);
+        site={...next,lines:[],ties:[],growth:0,delivered:0,tendingTicks:0};webs.push(site);
         job=next.gap?{...next}:{...next,anchors:chooseCorner(random,next.width/next.height).map(([x,y])=>[x*next.width,y*next.height])};
       }
       travel.cancel();
       index=0;hold=0;delete pinMotion.pin;deadline=144*12;
+      if(resume){
+        beginInterior(resume);
+        if(!rider)return null;
+        Object.assign(rider,{pause:144,path:[resume],leg:1,travel:0});
+      }
     }
     if(--deadline<=0){
       const retry=asked && avoided.filter(s=>!s.gap).length<2;
@@ -358,7 +386,12 @@ export function createSilkWeb(random=Math.random,scoreSilk=silkPreference,scoreD
           if(!home)finish();
           else{
             job.outer=site.lines.at(-1);
-            rider={stops:[job.outer.nodes[5],home.outer.nodes[4]],path:null,next:0,travel:0,wait:0,from:pin};
+            // Continue the previous brace from its real knot, sweeping
+            // back and forth across the newly added rim as the fan grows.
+            const previous=site.lines[job.baseLines-1].nodes[0];
+            const inner=home.outer.nodes.includes(previous) && !previous.pinned?previous:home.outer.nodes[4];
+            const reach=Math.round(5+2*Math.sin((home.growth+1)*1.2));
+            rider={stops:[job.outer.nodes[reach],inner],path:null,next:0,travel:0,wait:0,from:pin};
             deadline=144*30;
           }
         }
@@ -385,6 +418,8 @@ export function createSilkWeb(random=Math.random,scoreSilk=silkPreference,scoreD
   // Use rest coordinates for the design decision. The attachment still refers
   // to the live moving bead, so loads and cuts propagate through the web.
   function chooseStrand(){
+    const spiral=spiralWeave(site.lines,site.ties);
+    if(spiral)return spiral;
     const extent=Math.max(job.width,job.height), spans=[];
     const local=p=>({x:(p.x-site.x)/extent,y:(p.y-site.y)/extent});
     const along=(span,i)=>({x:span.a.x+(span.b.x-span.a.x)*i/10,y:span.a.y+(span.b.y-span.a.y)*i/10});
@@ -403,6 +438,11 @@ export function createSilkWeb(random=Math.random,scoreSilk=silkPreference,scoreD
     rider={stops:[a,z],from,next:0,path:null,wait:0,parents:{i,j,k,h}};
     return true;
   }
+  function beginInterior(pin){
+    job.remaining=5-(site.lines.length-4)%5;
+    job.outer=site.lines[3];deadline=144*100;
+    if(!nextStrand(pin))finish();
+  }
   function buildGap(w,b){
     const pins=gapPins(site),p=pins[index%4];
     if(!atPin(w,b,p)){hold=0;return seekGapPin(w,b,p,pinMotion);}
@@ -419,9 +459,7 @@ export function createSilkWeb(random=Math.random,scoreSilk=silkPreference,scoreD
         line=null;
         // The four boundary spans give her something to walk on. Each
         // subsequent strand is chosen from the web completed so far.
-        job.remaining=5;
-        job.outer=site.lines[3];deadline=144*100;
-        if(!nextStrand(pin))finish();
+        beginInterior(pin);
       }else{
         const tip=spinner(w,b);line=rope(pin,bead(tip.x,tip.y,true),u);site.lines.push(line);
       }
@@ -452,6 +490,10 @@ export function createSilkWeb(random=Math.random,scoreSilk=silkPreference,scoreD
     b.spiderStride=((b.spiderStride||0)+Math.hypot(b.x-oldX,b.y-oldY)/(w.bodyHeight*3.75))%1;
     if(Math.abs(z.x-a.x)>u)b.facing=Math.sign(z.x-a.x);
     if(r.leg<r.path.length && t>=1){r.leg++;r.travel=0;}
+    if(r.pause){
+      if(--r.pause===0)r.path=null;
+      return;
+    }
     if(r.leg<r.path.length || ++r.wait<26)return;
     const knot=r.stops[r.next++];
     if(line){
@@ -461,7 +503,11 @@ export function createSilkWeb(random=Math.random,scoreSilk=silkPreference,scoreD
     }
     lastAnchor=knot;line=null;
     if(r.next===r.stops.length){
-      if(!site.gap || --job.remaining<=0 || !nextStrand(knot))finish();
+      if(!site.gap)finish();
+      else if(--job.remaining<=0){
+        site.lastStitch=knot;site.stitchTick=tick;
+        finish();
+      }else if(!nextStrand(knot))finish();
       b.vx=0;b.vy=0;return;
     }
     const tip=spinner(w,b);
@@ -517,7 +563,8 @@ export function createSilkWeb(random=Math.random,scoreSilk=silkPreference,scoreD
     const weave=constructionGoal(w,b,allowed,fly,auto);
     const invest=mode!==HUNT && mode!==PERCH;
     const exploration=quiet.goal(w,b,allowed && auto && !tendingFly && !asked && !site && !weave && (invest || quiet.busy),
-      [...travel.threads,...webs.flatMap(material)],mode===EXPAND?expandScore:null);
+      [...travel.threads,...webs.flatMap(material)],mode===EXPAND?expandScore:null,
+      (a,b,u)=>session.traffic(a,b,u,tick));
     activeTrail=quiet.path(w,b);
     if(exploration)return exploration;
     const free=!asked && !site && !weave;
@@ -602,6 +649,12 @@ export function createSilkWeb(random=Math.random,scoreSilk=silkPreference,scoreD
     travel.advance(w,b);
     b.spiderOnSilk=!!rider || travel.climbing || quiet.riding;
     if(!travel.climbing)b.spiderSilkSide=0;
+    // Track the weaving pose independently from the next pounce direction.
+    if(!quiet.riding)b.spiderWeavePose=null;
+    else if(Math.hypot(b.vx,b.vy)>5){
+      const steep=Math.abs(b.vy)>Math.abs(b.vx)*(b.spiderWeavePose>=4?1.05:1.6);
+      b.spiderWeavePose=steep?(b.facing<0?6:4)+Number(b.vy>0):Number(b.vx<0);
+    }
     b.spiderDragline=travel.suspended;
     b.spiderBridgeSilk=travel.paying;
     updateCargo(w,b);
@@ -609,7 +662,8 @@ export function createSilkWeb(random=Math.random,scoreSilk=silkPreference,scoreD
     b.spiderHandling=cargo?.phase==='wrap'?Math.min(1,cargo.wrap/170):
       cargo?.phase==='attach'?Math.min(1,cargo.wait/65):null;
     if(++tick%2)return;
-    travel.settle(w,b,fly,pointer);
+    travel.settle(w,b,fly,pointer,quiet.riding && quiet.weaving);
+    quiet.settle(w,fly);
     extras=[];
     const tether=travel.path(w,b);
     if(tether)extras.push(tether);
@@ -676,7 +730,7 @@ export function createSilkWeb(random=Math.random,scoreSilk=silkPreference,scoreD
               // Taut foundation fibers distribute a point load along their
               // full span. Secondary fibers keep more of their local sag.
               const first=nodes[0],last=nodes.at(-1),t=j/(nodes.length-1);
-              const tension=strand.parents ? .014 : .048;
+              const tension=strand.parents ? .032 : .048;
               p.x+=(first.x+(last.x-first.x)*t-p.x)*tension;
               p.y+=(first.y+(last.y-first.y)*t-p.y)*tension;
             }
@@ -695,34 +749,35 @@ export function createSilkWeb(random=Math.random,scoreSilk=silkPreference,scoreD
   }
   function* captureStrands(){
     if(cornerStrands)yield* cornerStrands;
+    for(const o of quiet.orbs)yield* o.lines;
     for(const mesh of webs)for(const strand of material(mesh))if(!strand.live)yield strand;
     for(const strand of travel.threads)if(strand.end)yield strand;
   }
   function holdsStrand(strand){
-    return cornerStrands?.includes(strand) || travel.threads.includes(strand) || webs.some(mesh=>material(mesh).includes(strand));
+    return cornerStrands?.includes(strand) || travel.threads.includes(strand) || quiet.orbs.some(o=>o.lines.includes(strand)) || webs.some(mesh=>material(mesh).includes(strand));
   }
   function paths(){
-    return webs.flatMap(web=>material(web).map((s,i)=>({live:s.live,nodes:s.nodes,kind:web.gap && !s.live?(i<4?8:9):undefined}))).concat(travel.threads,activeTrail?[activeTrail]:[],travel.junctions?travel.marks(map.bodyHeight/13):[],extras);
+    return webs.flatMap(web=>material(web).map((s,i)=>({live:s.live,nodes:s.nodes,kind:web.gap && !s.live?(i<4?8:9):undefined}))).concat(travel.threads,quiet.orbs.flatMap(o=>o.lines),activeTrail?[activeTrail]:[],travel.junctions?travel.marks(map.bodyHeight/13):[],extras);
   }
   return {request,clear,removeHome,removeSilk,useLearnedForaging:session.setEnabled,sceneChanged,dragPointer,goal,advance,paths,captureStrands,holdsStrand,catchFly,detour,
     useCornerStrands(strands){cornerStrands=strands;},
     leaveTravel(){quiet.cancel();activeTrail=null;travel.cancel();},
-    move(w,b,cmd){
+    move(w,b,cmd,directMotor=false){
       if(!asked && !site && !cargo){
-        if(!quiet.busy || tendingFly)cmd=travel.huntCommand(w,b,cmd);
+        if(!directMotor && (!quiet.busy || tendingFly))cmd=travel.huntCommand(w,b,cmd);
         if(!quiet.busy)travel.watchJump(w,b,cmd);
       }
       step(w,b,cmd);
     },
     observeChange(w,changed){quiet.noteDamage(w,changed);session.change(w,changed);},
-    get state(){return cargo?({wrap:'Wrapping the fly',return:'Carrying the fly home',walk:'Walking the bundle onto silk',attach:'Securing the bundle',feed:'Feeding'})[cargo.phase]:site && home?'Extending her web':site?.gap?'Weaving between anchors':site?'Building her home web':quiet.busy?'Building a travel web':travel.state;},
+    get state(){return cargo?({wrap:'Wrapping the fly',return:'Carrying the fly home',walk:'Walking the bundle onto silk',attach:'Securing the bundle',feed:'Feeding'})[cargo.phase]:site && home?'Extending her web':site?.gap?'Weaving between anchors':site?'Building her home web':quiet.weaving?'Weaving a capture web':quiet.busy?'Building a travel web':travel.state;},
     get contactNodes(){return travel.contactNodes ?? quiet.contactNodes ?? rider?.path ?? (cargo?.phase==='walk'?cargo.path:null);},
     get quietStats(){return quiet.stats;},
     get travelStrands(){return travel.threads.reduce((n,s)=>n+Number(!!s.district),0);},
     get homeStrands(){return job && site===home?job.baseLines:home?.lines.length??0;},
     get growth(){return home?.growth??0;},get delivered(){return home?.delivered??0;},get hasHome(){return !!home;},get carrying(){return !!cargo;},get stored(){return bundles.length;},
     get returning(){return cargo?.phase==='return';},get building(){return quiet.busy || !!site && !starterPaused;},
-    get leaps(){return travel.leaps;},get catches(){return travel.catches;},get transfers(){return travel.transfers;},get junctions(){return travel.junctions;},get riding(){return !!rider || quiet.riding || travel.active || cargo?.phase==='walk' || cargo?.phase==='attach';},get tying(){return hold>0 || (rider?.wait||0)>0;},get knots(){return webs.reduce((n,s)=>n+s.ties.length,0);}};
+    get leaps(){return travel.leaps;},get catches(){return travel.catches;},get transfers(){return travel.transfers;},get junctions(){return travel.junctions;},get riding(){return !!rider || quiet.riding || travel.active || cargo?.phase==='walk' || cargo?.phase==='attach';},get tying(){return quiet.tying || hold>0 || (rider?.wait||0)>0;},get knots(){return webs.reduce((n,s)=>n+s.ties.length,0);}};
 }
 
 const center=(w,b)=>({x:b.x+w.bodyWidth/2,y:b.y+w.bodyHeight*.5});
@@ -748,6 +803,11 @@ export function createDragline(scoreSilk=silkPreference,scoreJunction=junctionPr
   }
   // Keep detached bridges out of pathfinding until both anchors return.
   const detached=[];
+  function closeKnot(s,pin,tip,u){
+    if(!pin.host)return;
+    if(distance(pin,tip)>.045*u)s.quiet=0;
+    tip.x=pin.x;tip.y=pin.y;
+  }
   function forget(index,archive=false){
     const strand=threads[index];
     for(let j=threads.length-1;j>index;j--){
@@ -774,6 +834,9 @@ export function createDragline(scoreSilk=silkPreference,scoreJunction=junctionPr
     return edges.find(e=>e.axis===(a.wall?'x':'y') && Math.abs(e.at-at)<.1 &&
       e.min<=along+.1 && e.max>=along-.1 && (!e.direction || e.direction===(a.wall?-a.dir:a.ceiling?-1:1)) && (!match || e.direction===match.direction && e.oneWayFloor===match.oneWayFloor));
   }
+  function obstructed(w,s){
+    return s.district && s.nodes.some((p,j)=>j && !clearSpan(w,s.nodes[j-1],p,j===1,j===s.nodes.length-1));
+  }
   function reconcile(w){
     if(w===looseWorld)return;
     looseWorld=w;
@@ -781,9 +844,12 @@ export function createDragline(scoreSilk=silkPreference,scoreJunction=junctionPr
       const s=threads[i];
       const anchor=s.anchor.host || edgeAt(w,s.anchor,s.edge),end=s.end && (s.end.host || edgeAt(w,s.end,s.end.edge));
       const lostRim=s.rim && (s.rim.side<0?end?.min:end?.max)!==s.rim.x;
-      if(!anchor || s.end && !end || lostRim || s.through && !end?.oneWayFloor){
+      // A newly opened panel may cover the middle while both docks survive.
+      const blocked=obstructed(w,s);
+      if(blocked || !anchor || s.end && !end || lostRim || s.through && !end?.oneWayFloor){
         forget(i,w.preserveSilk);continue;
       }
+      if(s.district)bindBridge(w,s);
       if(!s.anchor.host){s.edge=anchor;s.anchor.edge=anchor;}
       if(s.end && !s.end.host)s.end.edge=end;
       s.quiet=0;
@@ -792,7 +858,7 @@ export function createDragline(scoreSilk=silkPreference,scoreJunction=junctionPr
       const s=detached[i];
       const resolve=p=>p.host ? threads.includes(p.host) && p.host : edgeAt(w,p,p.edge);
       const a=resolve(s.anchor),z=resolve(s.end);
-      if(!a || !z || (s.rim && (s.rim.side<0?z.min:z.max)!==s.rim.x) ||
+      if(!a || !z || obstructed(w,s) || (s.rim && (s.rim.side<0?z.min:z.max)!==s.rim.x) ||
          (s.through && !z.oneWayFloor)){i++;continue;}
       if(!s.anchor.host)s.edge=s.anchor.edge=a;
       if(!s.end.host)s.end.edge=z;
@@ -875,7 +941,7 @@ export function createDragline(scoreSilk=silkPreference,scoreJunction=junctionPr
     return hit;
   }
   function clear(){detached.length=0;cancel(false);while(threads.length)forget(threads.length-1);lastMouse=null;history.length=0;branchDelay=144;}
-  function settle(w,b,fly,pointer){
+  function settle(w,b,fly,pointer,weaving=false){
     reconcile(w);
     if(w.preserveSilk){
       // Retract abandoned single-ended tails after a short fade at 72 Hz.
@@ -890,7 +956,7 @@ export function createDragline(scoreSilk=silkPreference,scoreJunction=junctionPr
     }
     if(!threads.length){lastMouse=pointer;return;}
     const u=w.bodyHeight/13,body=center(w,b);
-    const visitors=[body,fly];
+    const visitors=[weaving?null:body,fly];
     if(pointer && lastMouse && distance(pointer,lastMouse)>.25*u)visitors.push(pointer);
     lastMouse=pointer;
     const probe={cells:w.cells,bodyWidth:0,bodyHeight:0};
@@ -931,12 +997,20 @@ export function createDragline(scoreSilk=silkPreference,scoreJunction=junctionPr
         const dx=p.x-p.ox,dy=p.y-p.oy;
         const hit=firstContact(probe,{x:p.ox,y:p.oy},dx,dy);
         if(hit)p[hit.axis]=hit.at-hit.direction*.002*u;
+        if(s.district)constrainBridge(p);
         motion=Math.max(motion,Math.abs(p.x-p.ox),Math.abs(p.y-p.oy));
       }
       s.quiet=motion<.045*u?s.quiet+1:0;
     }
-    network.settle(u);
-    for(const s of threads){refresh(s.anchor);if(s.end)refresh(s.end);}
+    network.settle(u,constrainBridge);
+    for(const s of threads){
+      refresh(s.anchor);if(s.end)refresh(s.end);
+      if(!s.district)continue;
+      // A later junction can move a bead already tied to another strand.
+      // Close explicit knots after all load sharing, in parent-first order.
+      closeKnot(s,s.anchor,s.nodes[0],u);
+      closeKnot(s,s.end,s.nodes.at(-1),u);
+    }
   }
   function crossesBarrier(w,anchor,end){
     if(probeWorld!==w){probeWorld=w;threadProbe={bodyWidth:0,bodyHeight:0,cells:w.cells};}
@@ -1180,6 +1254,7 @@ export function createDragline(scoreSilk=silkPreference,scoreJunction=junctionPr
       addBridge(w,strand);
   }
   function addBridge(w,strand){
+    if(strand.district)bindBridge(w,strand);
     network.join(w,strand,threads);threads.push(strand);
   }
   function finishTail(w,b){
@@ -1302,7 +1377,7 @@ export function createDragline(scoreSilk=silkPreference,scoreJunction=junctionPr
       b.spiderSilkSide=steep?(b.spiderSilkSide || b.facing || 1):0;
       if(steep)b.spiderAlong=Math.sign(dy);
     }
-    if(!p.pinned)p.y+=.032*w.bodyHeight/13;
+    if(!p.pinned){p.y+=.032*w.bodyHeight/13;constrainBridge(p);}
     if(frac<1 || (hit && hit.time<.999))return;
     if(hunt.target && r.index%3===0){
       const strike=hunt.launchFromSilk(w,b);

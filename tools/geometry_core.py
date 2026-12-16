@@ -34,10 +34,11 @@ cv2.setNumThreads(1)
 def read_sample(path, metadata=None):
     with Image.open(path) as source:
         width,height = source.size
-        source = source.convert("RGB")
+        if source.mode!="RGB":
+            source = source.convert("RGB")
         ratio = min(SIZE[0]/width,SIZE[1]/height)
         scaled = max(1,round(width*ratio)),max(1,round(height*ratio))
-        rgb = np.asarray(source.resize(scaled,Image.Resampling.BILINEAR))
+        rgb = np.asarray(source if scaled==source.size else source.resize(scaled,Image.Resampling.BILINEAR))
     dx,dy = (SIZE[0]-scaled[0])//2, (SIZE[1]-scaled[1])//2
     if scaled != SIZE:
         rgb = cv2.copyMakeBorder(rgb,dy,SIZE[1]-scaled[1]-dy,dx,SIZE[0]-scaled[0]-dx,cv2.BORDER_REPLICATE)
@@ -275,15 +276,18 @@ def feature_matrix(image,gray,proposals,cache=None):
 def local_features(image,gray,boxes,inner,outer):
     h,w=gray.shape
     count=len(boxes)
-    rgb = image.astype(np.float32)/255
     gray_float = gray.astype(np.float32)/255
     texture = (np.abs(cv2.Sobel(gray_float,cv2.CV_32F,1,0))
                + np.abs(cv2.Sobel(gray_float,cv2.CV_32F,0,1)))
     integral = lambda x: cv2.integral(x,sdepth=cv2.CV_64F)
-    color = integral(rgb)
-    mean = pooled(color,inner)
-    shade = pooled(color,outer)
-    std = np.sqrt(np.maximum(0,pooled(integral(rgb*rgb),inner)-mean*mean))
+    stats=geometry_accel.color_stats(image,inner,outer)
+    if stats is None:
+        rgb=image.astype(np.float32)/255
+        color=integral(rgb)
+        mean,shade,squared=pooled(color,inner),pooled(color,outer),pooled(integral(rgb*rgb),inner)
+    else:
+        mean,shade,squared=stats
+    std = np.sqrt(np.maximum(0,squared-mean*mean))
     activity = integral((texture>.29).astype(np.float32))
     energy = integral(texture)
     nx,ny,fx,fy = boxes.T

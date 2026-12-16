@@ -5,7 +5,7 @@ import {micaPose,micaPlacement} from '../dist/spider.js';
 import {generator} from './spider_courses.mjs';
 import {writeFileSync} from 'node:fs';
 
-export function replay({gap=122,shift=0,hanging=false,rightStart=false,seed=313,collect=false,startX,blocked=false,shelves=false}={}){
+export function replay({gap=122,shift=0,hanging=false,rightStart=false,seed=313,collect=false,roam=false,interruptAt=0,startX,blocked=false,shelves=false}={}){
   const labels=[
     {id:'left',type:'box',mode:'solid',x1:120,x2:240,y1:180,y2:hanging?360:515},
     {id:'right',type:'box',mode:'solid',x1:240+gap,x2:495+gap,y1:215+shift,y2:hanging?430:515}];
@@ -19,7 +19,9 @@ export function replay({gap=122,shift=0,hanging=false,rightStart=false,seed=313,
   web.request();
   const frames=[],at=[],counts=[],states={};let meals=0,settled=0;
   for(let i=0;i<144*155;i++){
-    const g=web.goal(w,b,true,null,false);
+    const interrupted=interruptAt>0 && counts.at(-1)===interruptAt;
+    if(interrupted)interruptAt=0;
+    const g=web.goal(w,b,!interrupted,null,roam);
     const cmd=brain.act(w,b,g,points,true);
     if(!web.riding)web.move(w,b,cmd);
     web.advance(w,b);
@@ -32,12 +34,12 @@ export function replay({gap=122,shift=0,hanging=false,rightStart=false,seed=313,
       if(n!==counts.at(-1)){counts.push(n);at.push(+(i/144).toFixed(2));}
       states[web.state??'idle']=(states[web.state??'idle']??0)+1;
     }
+    if(web.growth===3){if(++settled>144*2)break;continue;}
     if(web.hasHome && !web.building && !web.carrying){
-      if(web.growth===3){if(++settled>144*2)break;continue;}
-      if(meals===web.growth){web.catchFly();meals++;}
+      if(!roam && meals===web.growth){web.catchFly();meals++;}
     }
   }
-  return {width:w.width,height:w.height,solids:w.solids,home:web.hasHome,growth:web.growth,counts,at,
+  return {width:w.width,height:w.height,solids:w.solids,home:web.hasHome,growth:web.growth,delivered:web.delivered,counts,at,
     strands:web.homeStrands,states,frames,end:[b.x,b.y,b.spiderFace]};
 }
 if(process.argv[1]?.endsWith('gap_web_replay.mjs')){

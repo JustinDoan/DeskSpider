@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from visual_model import SIZE, propose
+from geometry_core import SIZE, propose
 
 
 class EmptyGeometryTest(unittest.TestCase):

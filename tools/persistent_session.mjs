@@ -30,11 +30,23 @@ function scene(seed,family){
     const a=.22+rng()*.18;
     for(let i=0;i<6;i++)labels.push(box('menu'+i,width*a,height*(.14+.12*i),width*(a+.10),height*(.16+.12*i)));
     labels.push(box('article',width*.64,height*.12,width*.94,height*.88));
+  }else if(family===4 || family===5){
+    // A centered reading column or a chat pane with an input bar.
+    const chat=family===5,gutter=.14+.09*rng(),left=chat?gutter+.04:.2+.08*rng();
+    if(chat){
+      labels.push(box('rooms',0,0,width*gutter,height));
+      labels.push(box('input',width*left,height*.84,width*.95,height*.94));
+    }else labels.push(box('header',0,0,width,height*.08));
+    const rows=12+Math.floor(rng()*12);
+    for(let j=0;j<rows;j++){
+      const y=height*(.14+j*(chat?.61:.73)/rows);
+      labels.push({id:'text'+j,type:'floor',x1:left*width,x2:width*(left+(.74-left)*(.58+.42*rng())),y1:y,y2:y});
+    }
   }
   return buildWorld(labels,width,height,'spider');
 }
 
-export function createSession(seed,family,seconds,training=false,onFrame=null,netReward=false,{detours=false,legacyClock=false}={}){
+export function createSession(seed,family,seconds,training=false,onFrame=null,netReward=false,{detours=false,legacyClock=false,siteReward=false,animal=null}={}){
   const rng=generator(seed+73),w=scene(seed,family),b=place(w,{x:w.width*(.08+.84*rng()),y:w.height},true);
   const brain=createSpiderBrain(),points=supportPoints(w,77),flies=createFlyHabitat(seed+5099);
   let action=null,obs,tick=0,done=false,reward=0,snagged=0,picked=0,delivered=0,assisted=0,latency=0;
@@ -42,6 +54,11 @@ export function createSession(seed,family,seconds,training=false,onFrame=null,ne
   const plan=detours?createCoinPlanner():null;
   let commands=[],cursor=0,routes=0;
   const decisions=[0,0,0,0],web=createSilkWeb(generator(seed+401),undefined,undefined,undefined,undefined,features=>{
+    if(animal){
+      const mode=animal.mode();
+      decisions[mode]++;
+      return mode;
+    }
     obs=features;
     if(action===null)throw pause;
     const selected=action;decisions[selected]++;action=null;return selected;
@@ -50,19 +67,44 @@ export function createSession(seed,family,seconds,training=false,onFrame=null,ne
   // habitat's normal initial and subsequent release timers throughout.
   const busyAir=training && rng()<.65;
   const rewardFor=netReward?rewards.net:rewards.harvest;
-  const snagCells=new Set(),explored=new Set();
+  const snagCells=new Set(),explored=new Set(),occupied=new Set(),branched=new Set(),counted=new WeakSet();
+  // Count a completed bridge once, even if swinging silk moves into another
+  // zone. No credit for dangling tails, duplicate material or a moving body.
+  function surveySites(){
+    let bonus=0;
+    for(const s of web.captureStrands()){
+      if(!s.district || counted.has(s))continue;
+      counted.add(s);
+      const p=s.nodes[Math.floor(s.nodes.length/2)];
+      const zone=Math.min(3,Math.max(0,Math.floor(4*p.x/w.width)))+
+        4*Math.min(2,Math.max(0,Math.floor(3*p.y/w.height)));
+      if(!occupied.has(zone)){occupied.add(zone);bonus+=.55;}
+      if((s.anchor.host || s.end.host) && !branched.has(zone)){branched.add(zone);bonus+=.15;}
+    }
+    return bonus;
+  }
   const cell=p=>Math.min(7,Math.max(0,Math.floor(p.x/w.width*8)))+8*Math.min(4,Math.max(0,Math.floor(p.y/w.height*5)));
   function surveyMaterial(cells){
     for(const s of web.captureStrands())for(const p of s.nodes)cells.add(cell(p));
     return cells.size;
   }
+  let previousGoal=null,orbSnags=0;
   function run(choice=null){
     action=choice;reward=0;
     try{
       while(tick<seconds*144){
+        if(animal && tick%animal.stride===0){
+          if(action===null){
+            obs=animal.observe(w,b,web,flies.fly,previousGoal,tick);
+            throw pause;
+          }
+          animal.select(action);
+          action=null;
+        }
         if(!web.returning)cursor=commands.length;
         let replay=cursor<commands.length;
         const goal=web.goal(w,b,!replay,flies.fly);
+        previousGoal=goal;
         if(plan && !replay && goal && web.returning){
           const target=web.detour();
           if(target){
@@ -81,12 +123,16 @@ export function createSession(seed,family,seconds,training=false,onFrame=null,ne
         const f=flies.fly;
         if(f)issued=Math.max(issued,f.id);
         if(f?.trapped && lastSnag!==f.id){lastSnag=f.id;firstSnagTick=tick;snagged++;
+          if(f.trapped.strand?.orb)orbSnags++;
           const location=cell(f);
           reward+=rewardFor.snag+(snagCells.has(location)?0:rewardFor.newSnagCell);
           snagCells.add(location);}
         if(plan || !web.riding){
           const input=brain.act(w,b,goal,points,true,null,f);
-          if(!web.riding)web.move(w,b,replay?commands[cursor++]:input);
+          if(!web.riding){
+            const motor=animal?.command(w,b,web,goal,tick);
+            web.move(w,b,replay?commands[cursor++]:motor??input,motor!=null);
+          }
         }
         web.advance(w,b,f);
         if(!web.carrying && flies.collect(w,b)){
@@ -111,6 +157,10 @@ export function createSession(seed,family,seconds,training=false,onFrame=null,ne
             const before=explored.size;surveyMaterial(explored);reward+=rewardFor.newCell*(explored.size-before);
           }
           const stats=web.quietStats;
+          if(stats.fastened>(order??0)){
+            const bonus=surveySites();
+            if(siteReward)reward+=bonus;
+          }
           // Small material charge for completed construction. No reward for
           // simply requesting a strand, waiting, or repeating a fly contact.
           reward-=rewardFor.strandCost*Math.max(0,stats.fastened-(order??0));order=stats.fastened;
@@ -126,7 +176,8 @@ export function createSession(seed,family,seconds,training=false,onFrame=null,ne
       const p=s.nodes[i];cells.add(cell(p));
       if(i)length+=Math.hypot(p.x-s.nodes[i-1].x,p.y-s.nodes[i-1].y);
     }
-    return {seed,family,seconds,issued,snagged,picked,delivered,assisted,latencyTicks:latency,coverage:cells.size/40,length,quiet:web.travelStrands,decisions,routes};
+    return {seed,family,seconds,issued,snagged,picked,delivered,assisted,latencyTicks:latency,coverage:cells.size/40,length,quiet:web.travelStrands,sites:occupied.size,decisions,routes,
+      orbs:web.quietStats.completedOrbs,orbStitches:web.quietStats.stitches,orbSnags};
   }
   return {run,metrics};
 }
@@ -138,7 +189,7 @@ if(process.argv[1]?.endsWith('persistent_session.mjs')){
   const control=controls[which],weights=control==null?JSON.parse(readFileSync(which,'utf8')):null;
   const results=[],frames=[];
   for(let i=0;i<Number(count);i++){
-    const seed=+start+4099*i,session=createSession(seed,i%4,+duration,false,
+    const seed=+start+4099*i,session=createSession(seed,i%(process.argv.includes('--pages')?6:4),+duration,false,
       i===0 && process.argv.includes('--frames')?frame=>frames.push(frame):null,false,
       {detours:process.argv.includes('--desktop'),legacyClock:process.argv.includes('--legacy-clock')});
     const draws=sample?generator(seed+18307):null;

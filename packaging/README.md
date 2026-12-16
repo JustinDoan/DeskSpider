@@ -16,7 +16,7 @@ The two Desk Hopper builds include all six characters and the browser playground
 
 ## Rebuilding
 
-Build on Windows x64 with Python 3.12, Node.js, Git, CMake, the .NET 10 SDK and Visual Studio 2022. Install its x64 C++ tools, VC143 redistributable files and .NET Framework 4.8 targeting pack. Run `py -3.12 packaging/build_windows.py --mica` for Mica, `--compact` for the compact six-character build, or omit both flags for the six-character Node build. The compact build rejects executables at or above 20,000,000 bytes. Use `--output <path>` to benchmark a candidate before replacing the release.
+Build on Windows x64 with Python 3.12, Node.js, Git, CMake, the .NET 10 SDK and Visual Studio 2022. Install its x64 C++ tools, VC143 redistributable files and .NET Framework 4.8 targeting pack. Run `py -3.12 packaging/build_windows.py` for Mica with dense-layout weaving enabled by default. The explicit `--mica` flag also works. Use `--compact` for the six-character WebView2 build or `--full` for the six-character Node build. The compact build rejects executables at or above 20,000,000 bytes. Use `--output <path>` to benchmark a candidate before replacing the release.
 
 The first build fetches pinned dependencies into `%LOCALAPPDATA%\DeskHopperBuild`. It compiles OpenCV’s core, image-processing and Python modules with the CPU dispatch paths enabled, then packages the bindings used by the detector. The packaged selector uses the same NumPy weights as development. After changing a training checkpoint, run `python tools/export_selector.py` in the training environment. The builder verifies all five detector profiles and uses the local playground to verify portable inference before creating the executable.
 

@@ -135,6 +135,26 @@ def text_rows(gray, residual=None):
     return sorted(rows, key=lambda row: row[1])
 
 
+def row_fragments(box, rows):
+    """Recognize a word or a two-line proposal inside confirmed text."""
+    x,y,r,b=box
+    if len(rows)<2 or r-x<18:
+        return ()
+    for i,row in enumerate(rows):
+        l,t,right,bottom=row[:4]
+        if abs(t-y)>3:
+            continue
+        if (abs(bottom-b)<=3 and x>=l-3 and r<=right+3 and
+                r-x>=2*(b-y) and abs((bottom-t)-(b-y))<=4):
+            return (i,)
+        if i+1<len(rows):
+            a,top,end,last=rows[i+1][:4]
+            if (abs(last-b)<=3 and 0<=top-bottom<=13 and
+                    abs(min(l,a)-x)<=3 and abs(max(right,end)-r)<=3):
+                return (i,i+1)
+    return ()
+
+
 class SurfaceCache:
     """Reuse a local decision only if every input pixel in its footprint is unchanged."""
     def __init__(self):
@@ -268,6 +288,7 @@ def refine_shapes(image, mapping, labels, gray=None, residual=None, cache=None, 
         if local(decorative,gray,group_bounds,58):
             continue
         score=max(label['confidence'] for label in evidence)
+        emitted={}
         for row in group:
             if local(decorative,gray,row[:4],58):
                 continue
@@ -282,7 +303,23 @@ def refine_shapes(image, mapping, labels, gray=None, residual=None, cache=None, 
                 continue
             additions.append(dict(type="floor", x1=a, x2=c, y1=t, y2=t, id=str(uuid4()),
                                   confidence=score, sourceBounds=native_box(group_bounds)))
+            emitted[row[:4]]=additions[-1]
             for label,box in solids:
-                if same(box,row[:4]) or same(box,group_bounds):
+                if same(box,row[:4]):
                     removed.add(label["id"])
+        # Merged text proposals and individual words can survive NMS alongside
+        # a floor. Do not let those fragments block the passage from below.
+        if len(group)>=2 and emitted:
+            for label,box in solids:
+                if label["id"] in removed or "outline" in label:
+                    continue
+                if len(emitted)==len(group) and same(box,group_bounds):
+                    removed.add(label["id"])
+                    continue
+                match=row_fragments(box,group)
+                if match and all(group[i][:4] in emitted for i in match):
+                    removed.add(label["id"])
+                    for i in match:
+                        floor=emitted[group[i][:4]]
+                        floor["confidence"]=max(floor["confidence"],label["confidence"])
     return [label for label in labels if label['id'] not in removed]+additions

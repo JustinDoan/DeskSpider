@@ -35,13 +35,14 @@ def render(frame):
     im.paste(sprite,xy(spider["x"],spider["y"]),sprite)
     return im
 
+final_title="After three deliveries" if record.get("delivered",3) else "Finished without prey"
 strip=Image.new("RGB",(width*3,height+35),(24,27,33))
 draw=ImageDraw.Draw(strip)
 font=ImageFont.truetype("segoeui.ttf",16)
-for i,(count,title) in enumerate([(4,"Four anchor spans"),(9,"First five interior strands"),(24,"After three deliveries")]):
+for i,(count,title) in enumerate([(4,"Four anchor spans"),(9,"First five interior strands"),(24,final_title)]):
     frame=next(f for f in reversed(frames) if len(f["paths"])==count and all(not s["live"] for s in f["paths"]))
     strip.paste(render(frame),(i*width,0))
     draw.text((i*width+14,height+5),title,fill=(240,240,240),font=font)
 strip.save(out/"progress.png")
-movie=[render(f) for f in frames[::5]]
+movie=[render(f) for f in frames[::3]]
 movie[0].save(out/"construction.gif",save_all=True,append_images=movie[1:],duration=[75]*(len(movie)-1)+[1700],loop=0)

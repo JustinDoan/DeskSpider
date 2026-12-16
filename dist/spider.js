@@ -159,9 +159,9 @@ export function micaPose(b,now){
   const ceiling=b.spiderFace===2;
   const wall=!b.grounded && !ceiling && (b.spiderFace || b.wall || b.spiderOnSilk && b.spiderSilkSide);
   const facing=(b.grounded||ceiling?b.spiderLook:0)||b.facing||1;
-  const orientation=wall?(wall>0?4:6)+Number(b.spiderAlong>0):
-    (ceiling?2:0)+Number(facing<0);
-  const moving=Math.abs(wall?b.vy:b.vx)>5;
+  const orientation=b.spiderWeavePose??(wall?(wall>0?4:6)+Number(b.spiderAlong>0):
+    (ceiling?2:0)+Number(facing<0));
+  const moving=Math.abs(orientation>=4?b.vy:b.vx)>5;
   const land=b.spiderLand||0, sight=b.spiderSight||0;
   let row;
   if(b.spiderWrapping && (b.grounded || b.spiderFace || b.spiderOnSilk)){

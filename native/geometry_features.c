@@ -84,3 +84,57 @@ EXPORT int geometry_select(const int32_t *rects, int count, float threshold, int
     }
     return n;
 }
+
+// Streaming summed areas. Only the current integral row and the horizontal
+// edges requested by each rectangle are needed. Retain float32 normalization
+// and squared samples before accumulating in double, as in local_features.
+#include <stdlib.h>
+typedef struct { int l,t,r,b; } Rect;
+typedef struct { int next, box, bottom; } Edge;
+EXPORT int geometry_color(const uint8_t *rgb,int width,int height,
+                          const Rect *rects,int count,double *out) {
+    int *heads=calloc(height+1,sizeof(int));
+    Edge *edges=malloc((2*count+1)*sizeof(Edge));
+    double *row=calloc((width+1)*6,sizeof(double));
+    int ok=heads && edges && row;
+    if(!ok)goto done;
+    for(int i=0;i<count;i++) {
+        Rect r=rects[i];
+        if(r.l<0 || r.t<0 || r.r>width || r.b>height || r.r<=r.l || r.b<=r.t) {
+            ok=0;goto done;
+        }
+        for(int k=0;k<2;k++) {
+            int y=k?r.b:r.t, id=2*i+k+1;
+            edges[id].next=heads[y]; edges[id].box=i; edges[id].bottom=k;
+            heads[y]=id;
+        }
+    }
+    double lut[256],sq[256];
+    for(int i=0;i<256;i++) {
+        float f=i/255.0f;
+        lut[i]=f; sq[i]=f*f;
+    }
+    for(int y=0;y<=height;y++) {
+        if(y) {
+            double sums[6]={0};
+            double *p=row+6;
+            for(int x=0;x<width;x++,rgb+=3,p+=6) {
+                sums[0]+=lut[rgb[0]]; sums[1]+=lut[rgb[1]]; sums[2]+=lut[rgb[2]];
+                sums[3]+=sq[rgb[0]]; sums[4]+=sq[rgb[1]]; sums[5]+=sq[rgb[2]];
+                for(int k=0;k<6;k++)p[k]+=sums[k];
+            }
+        }
+        for(int e=heads[y];e;e=edges[e].next) {
+            int i=edges[e].box;
+            Rect r=rects[i];
+            double *v=out+i*12,*a=row+r.l*6,*b=row+r.r*6;
+            for(int k=0;k<6;k++) {
+                if(edges[e].bottom)v[k]=(b[k]-v[k]-a[k]+v[k+6])/((r.r-r.l)*(r.b-r.t));
+                else { v[k]=b[k]; v[k+6]=a[k]; }
+            }
+        }
+    }
+done:
+    free(row);free(edges);free(heads);
+    return ok;
+}

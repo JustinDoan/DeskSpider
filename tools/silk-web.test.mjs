@@ -241,6 +241,7 @@ test('deliveries grow the same physical frame, spend bundles, and stop adding pa
     const [leg,rim,brace]=web.paths().slice(n*3,n*3+3).map(s=>s.nodes);
     assert.equal(leg[0],outer.at(-1));
     assert.equal(rim[0],leg.at(-1));
+    if(n>1)assert.equal(brace.at(-1),web.paths()[n*3-1].nodes[0]);
     assert.ok(rim.includes(brace[0]) && outer.includes(brace.at(-1)));
     assert.ok(leg.at(-1).x>previousWidth && w.height-rim.at(-1).y>previousHeight);
     previousWidth=leg.at(-1).x;previousHeight=w.height-rim.at(-1).y;outer=rim;
@@ -715,4 +716,21 @@ test('a cut home repaints surviving travel junctions immediately and clear silk 
     moved ||= Math.hypot(b.x-start.x,b.y-start.y)>1;
   }
   assert.ok(moved);
+});
+
+test('corner tending counts nearby roaming time and keeps the next delivery useful',()=>{
+  const {world:w,body:b,web}=build(180,()=>.25);
+  for(let i=0;i<144*21;i++){
+    web.goal(w,b,true,null,false);
+    web.advance(w,b);
+  }
+  assert.equal(web.homeStrands,3);
+  assert.equal(web.building,false);
+  runUntil(w,b,web,()=>web.growth===1);
+  assert.equal(web.delivered,0);
+  assert.equal(web.homeStrands,6);
+  web.catchFly();
+  runUntil(w,b,web,()=>web.growth===2,17);
+  assert.equal(web.delivered,1);
+  assert.equal(web.stored,0);
 });
