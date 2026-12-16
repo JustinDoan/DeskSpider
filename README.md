@@ -4,7 +4,7 @@
 
 **Mica turns your desktop into a habitat.** She climbs window edges, jumps between ledges, hunts flies, and builds silk she can travel along. Desk Hopper turns visible desktop shapes into collision geometry and draws Mica in a click-through Windows overlay.
 
-**macOS 14 or later** — [Build the experimental Mac app](macos/README.md) for a menu bar companion with a persistent silk retreat.
+**macOS 14 or later** · [Download Mica for Mac](https://github.com/JustinDoan/DeskSpider/releases/latest/download/Mica-macOS-universal.zip) · [Install and use Mica](macos/README.md)
 
 ## Mica in motion
 

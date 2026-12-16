@@ -1,6 +1,16 @@
 # Mica for macOS
 
-## Build and launch
+## Install Mica
+
+Mica requires macOS 14 or later and supports Apple silicon and Intel Macs.
+
+1. [Download Mica for Mac](https://github.com/JustinDoan/DeskSpider/releases/latest/download/Mica-macOS-universal.zip).
+2. Unzip the download and drag **Mica.app** into **Applications**.
+3. Open **Mica**, then click the spider in your menu bar to open her Journal or change settings.
+
+The app is ad hoc signed. If macOS blocks the first launch, try opening Mica once, then go to **System Settings → Privacy & Security** and choose **Open Anyway** for Mica. [Apple’s first-launch instructions](https://support.apple.com/en-us/102445)
+
+## Build from source
 
 Use a Mac running macOS 14 or later with Swift 6, Python 3 and esbuild on PATH. From the repository root run
 
@@ -9,7 +19,12 @@ python3 macos/build.py
 open Mica.app
 ```
 
-You can set `ESBUILD` to an absolute path. The build uses the local architecture and an ad hoc signature. Rebuilding may require renewing permissions.
+You can set `ESBUILD` to an absolute path. The build uses the local architecture and an ad hoc signature. Rebuilding may require renewing permissions. To package a universal build, run the following from the repository root.
+
+```sh
+python3 macos/build.py --universal
+ditto -c -k --keepParent Mica.app Mica-macOS-universal.zip
+```
 
 Open `Mica.app` and click the spider in the menu bar. Mica occupies the primary screen. The overlay normally passes clicks through to your apps.
 

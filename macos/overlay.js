@@ -164,8 +164,11 @@ window.desktop = {
   cut(x,y,down){
     if(!world)return;
     const p=canvasPoint({clientX:x,clientY:y});
-    habitat.cut(p.x,p.y,down);
-    if(!down)persist();
+    if(p && down)habitat.cut(p.x,p.y,true);
+    else {
+      habitat.cut(0,0,false);
+      persist();
+    }
   },
   quiet(value){macQuiet=value;if(value && mode!=='roam')changeControl('roam')},
   action(id){

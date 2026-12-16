@@ -60,7 +60,9 @@ window.checkMica=async id=>{
     desktop.map(1728,1117,[[ -2001,220,1050,268,1100,2]], [32,80,0,0]);
     desktop.action('respawn');
     const rim=(1117-80-32)*world.scale;
-    test(Math.abs(view.y/view.scale-32*world.scale)<.01,'menu bar excluded');
+    const displayScale=Math.min(view.w/1728,view.h/1117);
+    const verticalPadding=(view.h-1117*displayScale)/2;
+    test(Math.abs(view.y-verticalPadding-32*displayScale)<.01,'menu bar excluded');
     test(Math.abs(body.y+world.bodyHeight-rim)<.01 &&
       world.supports.every(edge=>edge.at<=rim+.01),'spawn and destinations above Dock');
     for(let i=0;i<144;i++)step(world,body,RIGHT);
@@ -136,6 +138,12 @@ window.checkMica=async id=>{
     }
     const [thread]=[...web.captureStrands()].filter(s=>s.index===170);
     const p=thread.nodes[5];
+    const cutPoint=(x,y,down)=>desktop.cut(view.x+x*view.scale,view.y+y*view.scale,down);
+    cutPoint(p.x-2,p.y-2,true);
+    cutPoint(p.x,-1,true);
+    cutPoint(p.x+2,p.y+2,true);
+    cutPoint(p.x,-1,false);
+    test(!habitat.save().damage.includes(170),'leaving the play area ends the cut stroke');
     habitat.cut(p.x-2,p.y-2,true);habitat.cut(p.x+2,p.y+2,true);habitat.cut(p.x,p.y,false);
     test(habitat.save().damage.includes(170),'outer stitch is cuttable');
     desktop.action('repair');

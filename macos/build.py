@@ -1,6 +1,13 @@
 """Build the offline Mac app from Desk Hopper's playground."""
 import base64, os, plistlib, shutil, subprocess, json
+from argparse import ArgumentParser
 from pathlib import Path
+from tempfile import TemporaryDirectory
+
+parser = ArgumentParser(description='Build and ad hoc sign Mica.app.')
+parser.add_argument('--universal', action='store_true', help='Build for Apple Silicon and Intel Macs.')
+args = parser.parse_args()
+
 os.chdir(Path(__file__).resolve().parents[1])
 app = Path('Mica.app/Contents')
 res = app/'Resources'
@@ -64,5 +71,22 @@ html=Path('dist/play.html').read_text().replace('<link rel="stylesheet" href="/p
 #viewport,#game{visibility:visible;position:fixed;inset:0;width:100%;height:100%}
 body{overflow:hidden}</style>''').replace('type="module" src="/play.js"','defer src="overlay.js"')
 (res/'index.html').write_text(html)
-subprocess.run(['swiftc','-swift-version','6','-O','-target',os.uname().machine+'-apple-macosx14.0',*sorted(Path('macos').glob('*.swift')),'-o',app/'MacOS/Mica'],check=True)
+def compile_mica(arch, output):
+    subprocess.run(
+        ['swiftc', '-swift-version', '6', '-O', '-target', f'{arch}-apple-macosx14.0',
+         *sorted(Path('macos').glob('*.swift')), '-o', output],
+        check=True,
+    )
+
+binary = app/'MacOS/Mica'
+if args.universal:
+    with TemporaryDirectory() as directory:
+        slices = []
+        for arch in ('arm64', 'x86_64'):
+            output = Path(directory)/arch
+            compile_mica(arch, output)
+            slices.append(output)
+        subprocess.run(['lipo', '-create', *slices, '-output', binary], check=True)
+else:
+    compile_mica(os.uname().machine, binary)
 subprocess.run(['codesign','--force','--sign','-',app.parent],check=True)
