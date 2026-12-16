@@ -25,6 +25,18 @@ test('Mac bridges return with the window, unless explicitly cleared',()=>{
   d.reconcile(map());d.clear();d.reconcile(w);assert.equal(d.threads.length,0);
 });
 
+test('Mac restores a travel bridge only when its entire span is clear again',()=>{
+  const d=createDragline(),w=map();
+  d.reconcile(w);
+  const anchor={x:350,y:0,ceiling:true,edge:w.clingEdges.find(e=>e.axis==='y')};
+  const end={x:350,y:540,edge:w.supports[0]};
+  const strand={anchor,end,edge:anchor.edge,district:{},nodes:[
+    {x:350,y:0,pinned:true},{x:350,y:270},{x:350,y:540,pinned:true}]};
+  d.addBridge(w,strand);
+  for(const next of [map(300),map(300)]){d.reconcile(next);assert.equal(d.threads.length,0);}
+  d.reconcile(map());assert.equal(d.threads[0],strand);
+});
+
 test('Mac loose ends fade and expire',()=>{
   const d=createDragline(),w=map(),b=place(w,{x:500,y:540},true);
   d.reconcile(w);
