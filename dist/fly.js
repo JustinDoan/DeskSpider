@@ -164,9 +164,9 @@ export function createFlyHabitat(seed=Math.floor(Math.random()*0xffffffff)){
     }
     wait=4;return false;
   }
-  function advance(w,b,ambient,web=null){
+  function advance(w,b,ambient,web=null,spawnRate=1){
     if(!active){
-      if(ambient && (wait-=DT)<=0)release(w,b);
+      if(ambient && (wait-=DT*spawnRate)<=0)release(w,b);
       return;
     }
     const f=active,u=w.bodyHeight/13;

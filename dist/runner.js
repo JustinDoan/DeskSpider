@@ -102,7 +102,7 @@ export function place(world, point, surface = false) {
 }
 
 export function fitBody(world, body, ride=null) {
-  if (ride && body.grounded && (ride.dx || ride.dy)) {
+  if (ride && (body.grounded || ride.cling && body.spiderFace) && (ride.dx || ride.dy)) {
     const nx=body.x+ride.dx, ny=body.y+ride.dy;
     const hit=firstContact(world,body,ride.dx,ride.dy,ride.owner);
     if (nx>=0 && nx+world.bodyWidth<=world.width && ny>=0 && ny+world.bodyHeight<=world.height &&

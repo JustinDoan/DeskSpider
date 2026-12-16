@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' file:">
+<title>Mica’s Journal</title>
+<style>
+:root{color-scheme:light;--pine:#1b443c;--ink:#243830;--rust:#a3492a;--paper:#fbf8ef;--line:#d9d7c6;--muted:#5d6c5e}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:14px/1.4 -apple-system,BlinkMacSystemFont,sans-serif}
+header{position:relative;padding:29px 32px 22px;overflow:hidden;background:linear-gradient(105deg,#e5ecde,#f3f0da);color:var(--pine)}
+header svg{position:absolute;right:0;top:0;height:100%}
+.portrait{position:absolute;right:39px;top:12px;width:124px;height:124px;background:url(mica-64.png) 0 80.95238%/800% 2200% no-repeat;image-rendering:pixelated}
+.eyebrow,time{font:600 10px/1.5 -apple-system,sans-serif;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted)}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{font-family:Georgia,serif;font-weight:normal}
+h1{font-size:36px;letter-spacing:-1px;margin:3px 0 7px}
+h2{font-size:23px;letter-spacing:-.45px}
+h3{font-size:18px}
+#status{font-size:13px;display:flex;align-items:center;gap:8px}
+#status:before{content:'';width:7px;height:7px;border-radius:50%;background:#5d854c}
+nav{display:flex;gap:26px;position:sticky;z-index:1;top:0;padding:0 32px;border-bottom:1px solid var(--line);background:var(--paper)}
+button{font:inherit;font-weight:550;cursor:pointer;color:var(--pine);border:1px solid var(--line);background:#fffdf7;border-radius:10px;padding:10px 14px}
+button:hover{background:#efeee1}
+button:active{transform:translateY(1px)}
+button:focus-visible{outline:2px solid var(--rust);outline-offset:3px}
+nav button{padding:14px 0 11px;border:0;border-bottom:3px solid transparent;color:var(--muted);border-radius:0;background:none;font-size:13px}
+nav button:hover{background:none;color:var(--ink)}
+nav button[aria-selected=true]{color:var(--rust);border-color:currentColor}
+main{padding:23px 32px 30px}
+.statistics{display:grid;grid-template-columns:repeat(4,1fr);padding:2px 0 22px;margin-bottom:20px;border-bottom:1px solid var(--line)}
+.stat{padding-left:14px;border-left:1px solid var(--line)}
+.stat:first-child{padding:0;border:none}
+.stat strong{display:block;font:26px Georgia,serif;font-variant-numeric:tabular-nums;color:var(--pine)}
+.stat span{color:var(--muted);font-size:12px}
+.line{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.timeline{margin-top:5px}
+.nest{display:flex;align-items:center;gap:18px;margin:0 0 20px;padding:13px 0 17px;border-bottom:1px solid var(--line)}
+.nest svg{width:116px;height:92px;flex:none;background:#1b443c;border-radius:12px}
+.nest h2{margin:4px 0}
+.nest small{color:var(--muted);font-size:12px;line-height:1.6}
+.nest .eyebrow{color:var(--rust)}
+.entry{display:flex;gap:15px;align-items:center;padding:14px 0;border-bottom:1px dashed var(--line)}
+.entry p{font:16px/1.4 Georgia,serif}
+.entry time{font-size:10px;letter-spacing:.9px}
+.mark{flex-shrink:0;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#e4ebdc;color:#44694e}
+.mark svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.reward,.gift{background:#f6e5c9;color:var(--rust)}
+.explainer{font-size:13px;color:var(--muted);margin:6px 0 16px}
+.choices{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 20px}
+.choices button{display:flex;align-items:center;gap:8px;padding:8px 10px;font-size:13px}
+.choices button[aria-pressed=true]{border-color:var(--pine);box-shadow:inset 0 0 0 1px var(--pine);background:#e4ebdc}
+.dot{width:15px;height:15px;border-radius:50%;box-shadow:inset 0 0 0 1px #0001}
+.rare{border-top:1px solid var(--line);padding-top:16px}
+.rare .entry{font-size:13px;padding:10px 0}
+.rare .mark{height:34px;width:34px}
+.rare .mark svg{width:22px;height:22px}
+.locked{color:var(--muted);font-family:Georgia,serif;font-style:italic}
+.food{display:flex;width:100%;text-align:left;margin:11px 0;align-items:center;gap:14px;padding:15px;color:var(--ink)}
+.food small{display:block;color:var(--muted);font-size:13px;font-weight:400}
+.food h3{color:var(--pine)}
+.food:after{content:'Offer';margin-left:auto;color:var(--rust);font-size:13px}
+.food .mark{background:#f5ebd7;color:#886229}
+#response{font:16px/1.45 Georgia,serif;color:var(--pine)}
+#cancel{font-size:12px;margin-top:12px}
+@media(max-width:500px){header{padding:21px 20px 18px}header svg{right:-26px}.portrait{right:12px;top:2px}h1{font-size:30px}main{padding:18px 20px}nav{gap:18px;padding:0 20px}.stat{padding-left:8px}.stat span{font-size:11px}}
+</style>
+</head>
+<body>
+<header>
+<svg aria-hidden="true" viewBox="0 0 220 150" fill="none" stroke="#719176" stroke-width=".95">
+ <g opacity=".45"><path d="M220 0L10 142M220 0L0 30M220 0L162 150M220 0L215 137M220 0L90 150"/>
+ <path d="M25 27Q62 42 54 112Q102 102 116 120Q147 111 167 138Q193 115 215 128M55 23Q87 41 84 92Q123 79 134 100Q159 91 177 112Q200 91 216 101M85 19Q112 32 111 74Q135 66 152 79Q175 73 187 87Q205 71 217 81M115 15Q140 24 138 55Q162 51 168 61Q186 55 196 65Q205 56 218 60M145 11Q163 19 162 39Q176 36 183 43Q194 39 203 45Q211 40 219 42"/></g>
+ <g fill="#fff"><circle cx="54" cy="112" r="2.3"/><circle cx="177" cy="112" r="2.4"/><circle cx="145" cy="11" r="2"/><circle cx="196" cy="65" r="2.6"/></g>
+</svg>
+<div class="portrait" aria-hidden="true"></div>
+<div class="eyebrow" id="date"></div>
+<h1>Mica’s Journal</h1>
+<div id="status">Looking for Mica…</div>
+</header>
+<nav aria-label="Journal sections" role="tablist">
+<button role="tab" aria-selected="true" aria-controls="notes">Field notes</button>
+<button role="tab" aria-selected="false" aria-controls="collection">Collection</button>
+<button role="tab" aria-selected="false" aria-controls="treats">Treats</button>
+</nav>
+<main>
+<section role="tabpanel" id="notes">
+ <div class="statistics"></div>
+ <section class="nest" aria-label="Home web">
+  <svg viewBox="-12 -12 224 180" role="img" aria-label="Mica’s current silk pattern"><path id="web-trace" stroke="#d7eddf" stroke-width="1.25" fill="none" stroke-linecap="round"/></svg>
+  <div><span id="weave" class="eyebrow"></span><h2 id="stage"></h2><small id="strand-count"></small></div>
+ </section>
+ <div class="line"><h2>Little moments</h2><span class="eyebrow" id="trust"></span></div>
+ <div class="timeline"></div>
+</section>
+<section role="tabpanel" id="collection" hidden>
+ <h2>Colors</h2><p class="explainer">Choose a coat for Mica to wear on your desktop.</p>
+ <div id="coats" class="choices"></div>
+ <h3>Accessories</h3><div id="trimmings" class="choices"></div>
+ <div class="rare"><div class="line"><h2>Discoveries</h2><span id="discovered" class="eyebrow"></span></div><div id="stamps"></div></div>
+</section>
+<section role="tabpanel" id="treats" hidden>
+ <h2>A little extra</h2>
+ <p class="explainer">Mica hunts for herself. Offer a treat whenever you like.</p>
+ <div id="insects"></div>
+ <p id="response" role="status"></p>
+ <button hidden data-action="cancel" id="cancel">Cancel waiting treat</button>
+</section>
+</main>
+<script>
+const el=id=>document.querySelector(id);
+const strokes={
+  fly:'M11 9C2 -2 0 11 10 12M13 9C22 -2 24 11 14 12M10 9Q12 6 14 9V15Q12 22 10 15ZM9 12H4L2 16M15 12H20L22 16M10 8L8 5M14 8L16 5',
+  repair:'M3 3L21 21M21 3L3 21M12 1V23M1 12H23M12 4L18 6L20 12L18 18L12 20L6 18L4 12L6 6ZM12 8L16 12L12 16L8 12Z',
+  pet:'M12 21C-9 9 7 -2 12 8C17 -2 33 9 12 21Z',
+  reward:'M12 2L15 9L22 12L15 15L12 22L9 15L2 12L9 9Z',
+  meet:'M9 11C4 4 2 12 6 14C9 17 13 13 9 11ZM15 11C20 4 22 12 18 14C15 17 11 13 15 11ZM7 9L4 5M17 9L20 5M7 15L5 19M17 15L19 19M4 11L1 10M20 11L23 10',
+  moth:'M12 8Q0 -1 2 12L6 13Q4 20 10 18L12 14L14 18Q20 20 18 13L22 12Q24 -1 12 8ZM12 16V8M12 8L9 3M12 8L15 3M5 8L8 10M19 8L16 10',
+  cricket:'M2 14L16 9L20 12L17 14H2ZM5 19L10 7L15 17M3 18L9 17M18 10L17 3M18 10L23 5M18 14L21 18'
+};
+const mark=type=>'<span aria-hidden="true" class="mark '+type+'"><svg viewBox="0 0 24 24"><path d="'+(strokes[type]||strokes.fly)+'"/></svg></span>';
+const labels={gnat:'Gnat',moth:'Moth',cricket:'Cricket',fly:'Fly'};
+const insects={gnat:'A tiny hover and quick turns.',moth:'A flutter through the air.',cricket:'A few hops along the ledges.'};
+for(const [key,text] of Object.entries(insects)){
+  el('#insects').insertAdjacentHTML('beforeend','<button class="food" data-action="'+key+'">'+mark(key)+'<span><h3>'+labels[key]+'</h3><small>'+text+'</small></span></button>');
+}
+const tabs=[...document.querySelectorAll('[role=tab]')];
+function select(tab){
+  for(const item of tabs){
+    item.setAttribute('aria-selected',String(item===tab));
+    document.getElementById(item.getAttribute('aria-controls')).hidden=item!==tab;
+  }
+  window.scrollTo(0,0);
+}
+document.addEventListener('click',event=>{
+  const b=event.target.closest('button');
+  if(!b)return;
+  if(tabs.includes(b))select(b);
+  if(b.dataset.action)window.webkit.messageHandlers.mica.postMessage('action:pet-'+b.dataset.action);
+});
+document.addEventListener('keydown',event=>{
+  if(!tabs.includes(event.target)||!['ArrowLeft','ArrowRight'].includes(event.key))return;
+  const next=tabs[(tabs.indexOf(event.target)+(event.key==='ArrowRight'?1:2))%tabs.length];
+  next.focus();select(next);
+});
+const safe=value=>String(value).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function entry(n,s){
+  const name=(labels[n.item]||'Fly').toLowerCase();
+  const rewards={...Object.fromEntries(s.coats.map(([key,[title]])=>[key,title])),...Object.fromEntries(s.trimmings)};
+  const text={
+    catch:'Mica caught a '+name+' and began wrapping her prize in silk.',
+    visit:'A silver spider dropped in on a silk thread.',
+    meet:'Two tiny hunters paused to watch each other.',
+    gift:'A '+name+' joined Mica on the desktop.',
+    repair:'Mica tied a fresh strand to mend her home.',
+    pet:'Mica settled in for a gentle stroke.',
+    reward:'A discovery! '+(rewards[n.item]||'Something special')+' is in the collection.'
+  }[n.type];
+  const icon=['pet','visit','meet','gift','repair','reward'].includes(n.type)?n.type:'fly';
+  const stamp=new Date(n.at).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  return '<article class="entry">'+mark(icon==='visit'?'meet':icon)+'<div><time>'+safe(stamp)+'</time><p>'+safe(text)+'</p></div></article>';
+}
+function setMarkup(selector,html){
+  const target=el(selector);
+  if(target._last===html)return;
+  target._last=html;
+  target.innerHTML=html;
+}
+function choice(key,title,color,active){
+  const dot=color?'<span class="dot" style="background:'+safe(color)+'"></span>':'';
+  return '<button data-action="'+safe(key)+'" aria-pressed="'+String(active===key)+'">'+dot+safe(title)+'</button>';
+}
+window.updateJournal=s=>{
+  const h=s.home;
+  el('#weave').textContent=h.style+' weave · Stage '+h.level+' of 5';
+  el('#stage').textContent=h.name;
+  el('#strand-count').textContent=h.count+' of '+h.total+' strands · '+h.food+' stored'+
+    (h.damage?' · '+h.damage+' to repair':'');
+  el('#web-trace').setAttribute('d',h.trace.map(points=>'M'+points.join(' ')).join(' '));
+  el('#date').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
+  el('#status').textContent=s.mood;
+  el('#trust').textContent=s.trust;
+  const stats=[['catches','Prey caught'],['jumps','Jumps'],['repairs','Repairs'],['distance','Body lengths']];
+  setMarkup('.statistics',stats.map(([key,label])=>'<div class="stat"><strong>'+Number(s.stats[key]).toLocaleString()+'</strong><span>'+label+'</span></div>').join(''));
+  setMarkup('.timeline',s.notes.length?s.notes.map(n=>entry(n,s)).join(''):'<article class="entry">'+mark('repair')+'<p>A fresh page. Try offering Mica a treat or gently stroking her with the cursor.</p></article>');
+  setMarkup('#coats',s.coats.map(([key,[title,color]])=>choice(key,title,color,s.coat)).join(''));
+  setMarkup('#trimmings',s.trimmings.map(([key,title])=>choice(key,title,null,s.trim)).join(''));
+  el('#discovered').textContent=s.milestones.filter(m=>m.reward).length+' found';
+  setMarkup('#stamps',s.milestones.map(m=>'<div class="entry">'+mark(m.reward?'reward':'repair')+
+    (m.reward?'<span><strong>'+safe(m.label)+'</strong> · '+safe(m.reward)+'</span>':'<span class="locked">'+safe(m.hint)+'</span>')+'</div>').join(''));
+  el('#response').textContent=s.pending?labels[s.pending]+' is waiting. '+(s.resting?'Mica will hunt when she’s awake and roaming.':'Mica will take it when there’s room.'):
+    s.insects?.length>1?'Out on the desktop · '+s.insects.map(k=>labels[k]).join(' · '):
+    s.prey?'A '+labels[s.prey].toLowerCase()+' is out on the desktop.':s.busy?'Mica is tending to her latest catch.':s.resting?'Treats will wait until Mica is awake and roaming.':'Mica can hunt whenever she’s ready.';
+  el('#cancel').hidden=!s.pending;
+};
+</script>
+</body>
+</html>

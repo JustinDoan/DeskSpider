@@ -125,7 +125,7 @@ function nearStroke(a,b,c,d,r){
   }
   return within(a,c,ex,ey) || within(b,c,ex,ey) || within(c,a,dx,dy) || within(d,a,dx,dy);
 }
-function crossesStrand(from,to,strand,radius){
+export function crossesStrand(from,to,strand,radius){
   return strand.nodes.some((node,i,nodes)=>i>0 && nearStroke(from,to,nodes[i-1],node,radius));
 }
 function spinner(w,b){
@@ -177,6 +177,9 @@ export function createSilkWeb(random=Math.random,scoreSilk=silkPreference,scoreD
   let activeTrail=null,tendingFly=false;
   let lastFoodKnot=null,home=null,cargo=null,bundles=[],extras=[],returnId=0;
   let lastDrag=null,homeSupported=true,starterPaused=false;
+  // The Mac overlay owns a persistent corner nest. Keep its material out of
+  // world (which is structured-cloned into the route planner).
+  let cornerStrands=null;
   function dragPointer(w,point,left){
     const from=lastDrag;
     lastDrag=left?point:null;
@@ -271,7 +274,7 @@ export function createSilkWeb(random=Math.random,scoreSilk=silkPreference,scoreD
     }
     map=w;
     homeSupported=!home || supported(w,home);
-    if(home?.remnants?.length){
+    if(!w.preserveSilk && home?.remnants?.length){
       const kept=home.remnants.filter(g=>supported(w,{...home,width:g.width,height:g.height}));
       if(kept.length!==home.remnants.length){home.remnants=kept;home.particleCount=-1;}
     }
@@ -280,14 +283,19 @@ export function createSilkWeb(random=Math.random,scoreSilk=silkPreference,scoreD
     }
     if(site){
       const usable=supported(w,{...site,width:job.width,height:job.height});
-      if(!usable && home){stop(false);delay=3*144;}
-      else starterPaused=!usable;
+      if(!usable && home && !w.preserveSilk){stop(false);delay=3*144;}
+      else {
+        if(starterPaused && usable && w.preserveSilk)deadline=144*12;
+        starterPaused=!usable;
+      }
     }
   }
   let preyVisible=false;
   function constructionGoal(w,b,allowed,fly=null,auto=true){
+    if(cornerStrands)return null;
     if(!homeSupported)return null;
     if(starterPaused){
+      if(w.preserveSilk)return null;
       // A temporary occlusion may clear. If it lasts, look for another site.
       if(allowed && --deadline<=0){const requested=asked;stop();asked=requested;delay=144;}
       return null;
@@ -686,16 +694,19 @@ export function createSilkWeb(random=Math.random,scoreSilk=silkPreference,scoreD
     }
   }
   function* captureStrands(){
+    if(cornerStrands)yield* cornerStrands;
     for(const mesh of webs)for(const strand of material(mesh))if(!strand.live)yield strand;
     for(const strand of travel.threads)if(strand.end)yield strand;
   }
   function holdsStrand(strand){
-    return travel.threads.includes(strand) || webs.some(mesh=>material(mesh).includes(strand));
+    return cornerStrands?.includes(strand) || travel.threads.includes(strand) || webs.some(mesh=>material(mesh).includes(strand));
   }
   function paths(){
     return webs.flatMap(web=>material(web).map((s,i)=>({live:s.live,nodes:s.nodes,kind:web.gap && !s.live?(i<4?8:9):undefined}))).concat(travel.threads,activeTrail?[activeTrail]:[],travel.junctions?travel.marks(map.bodyHeight/13):[],extras);
   }
   return {request,clear,removeHome,removeSilk,useLearnedForaging:session.setEnabled,sceneChanged,dragPointer,goal,advance,paths,captureStrands,holdsStrand,catchFly,detour,
+    useCornerStrands(strands){cornerStrands=strands;},
+    leaveTravel(){quiet.cancel();activeTrail=null;travel.cancel();},
     move(w,b,cmd){
       if(!asked && !site && !cargo){
         if(!quiet.busy || tendingFly)cmd=travel.huntCommand(w,b,cmd);
@@ -735,10 +746,12 @@ export function createDragline(scoreSilk=silkPreference,scoreJunction=junctionPr
   function refresh(pin){
     if(pin.host){const p=pin.host.nodes[pin.index];pin.x=p.x;pin.y=p.y;}
   }
-  function forget(index){
+  // Keep detached bridges out of pathfinding until both anchors return.
+  const detached=[];
+  function forget(index,archive=false){
     const strand=threads[index];
     for(let j=threads.length-1;j>index;j--){
-      if(threads[j].anchor.host===strand || threads[j].end?.host===strand)forget(j);
+      if(threads[j].anchor.host===strand || threads[j].end?.host===strand)forget(j,archive);
     }
     if(looseTail?.strand===strand)looseTail=null;
     if(crossing?.start.host===strand)crossing=null;
@@ -746,6 +759,10 @@ export function createDragline(scoreSilk=silkPreference,scoreJunction=junctionPr
     if(ride?.strand===strand)releaseRide();
     else if(ride?.steps?.some(h=>h.to.strand===strand))ride.steps=[];
     network.remove(strand);threads.splice(index,1);
+    if(archive && strand.end){
+      detached.unshift(strand);
+      if(detached.length>128)detached.pop();
+    }
   }
   let looseTail=null,crossing=null,ride=null,spinDelay=0,mountDelay=0,extendTicks=0,transfers=0;
   function edgeAt(w,a,match=null){
@@ -765,11 +782,23 @@ export function createDragline(scoreSilk=silkPreference,scoreJunction=junctionPr
       const anchor=s.anchor.host || edgeAt(w,s.anchor,s.edge),end=s.end && (s.end.host || edgeAt(w,s.end,s.end.edge));
       const lostRim=s.rim && (s.rim.side<0?end?.min:end?.max)!==s.rim.x;
       if(!anchor || s.end && !end || lostRim || s.through && !end?.oneWayFloor){
-        forget(i);continue;
+        forget(i,w.preserveSilk);continue;
       }
       if(!s.anchor.host){s.edge=anchor;s.anchor.edge=anchor;}
       if(s.end && !s.end.host)s.end.edge=end;
       s.quiet=0;
+    }
+    for(let i=0;i<detached.length;){
+      const s=detached[i];
+      const resolve=p=>p.host ? threads.includes(p.host) && p.host : edgeAt(w,p,p.edge);
+      const a=resolve(s.anchor),z=resolve(s.end);
+      if(!a || !z || (s.rim && (s.rim.side<0?z.min:z.max)!==s.rim.x) ||
+         (s.through && !z.oneWayFloor)){i++;continue;}
+      if(!s.anchor.host)s.edge=s.anchor.edge=a;
+      if(!s.end.host)s.end.edge=z;
+      s.quiet=0;
+      detached.splice(i,1);
+      addBridge(w,s);
     }
   }
   function leaveThread(follow){
@@ -845,9 +874,20 @@ export function createDragline(scoreSilk=silkPreference,scoreJunction=junctionPr
     if(line && crossesStrand(from,to,path(line.w,line.b),radius)){cancel(false);hit=true;}
     return hit;
   }
-  function clear(){cancel(false);while(threads.length)forget(threads.length-1);lastMouse=null;history.length=0;branchDelay=144;}
+  function clear(){detached.length=0;cancel(false);while(threads.length)forget(threads.length-1);lastMouse=null;history.length=0;branchDelay=144;}
   function settle(w,b,fly,pointer){
     reconcile(w);
+    if(w.preserveSilk){
+      // Retract abandoned single-ended tails after a short fade at 72 Hz.
+      for(let i=threads.length-1;i>=0;i--){
+        const s=threads[i];
+        if(s.end || s===looseTail?.strand || s===ride?.strand ||
+           threads.some(t=>t.anchor.host===s || t.end?.host===s))continue;
+        s.looseAge=(s.looseAge??0)+1;
+        s.opacity=Math.min(1,(360-s.looseAge)/144);
+        if(s.opacity<=0)forget(i);
+      }
+    }
     if(!threads.length){lastMouse=pointer;return;}
     const u=w.bodyHeight/13,body=center(w,b);
     const visitors=[body,fly];
